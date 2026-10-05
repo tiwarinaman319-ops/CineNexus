@@ -3306,9 +3306,28 @@ export async function searchGlobalMedia(
       score += 40;
     }
 
-    // 6. Token-level matching (if multi-word or natural language like "sci-fi thriller")
+    // 6. Token-level matching & NLP Semantic Intent Parsing
+    // Handles natural language like "I want something like Solo Leveling but with romance and a powerful MC"
     if (strippedTokens.length > 0) {
       let tokenMatches = 0;
+      let semanticScore = 0;
+
+      // Extract conceptual intents from the natural language query
+      const wantsRomance = q.includes("romance") || q.includes("love") || q.includes("relationship");
+      const wantsPowerfulMC = q.includes("powerful mc") || q.includes("overpowered") || q.includes("op mc") || q.includes("badass");
+      const wantsDark = q.includes("dark") || q.includes("gritty") || q.includes("grim") || q.includes("mature");
+      const wantsMystery = q.includes("mystery") || q.includes("puzzle") || q.includes("mind-bending");
+      const wantsAction = q.includes("action") || q.includes("fight") || q.includes("combat");
+      const wantsComedy = q.includes("comedy") || q.includes("funny") || q.includes("laugh");
+
+      // Apply Semantic Scoring based on intents
+      if (wantsRomance && (item.genres.includes("Romance") || item.tropes?.some(t => t.toLowerCase().includes("love") || t.toLowerCase().includes("romance")))) semanticScore += 150;
+      if (wantsPowerfulMC && (item.tropes?.some(t => t.toLowerCase().includes("superhuman") || t.toLowerCase().includes("chosen one") || t.toLowerCase().includes("hero")))) semanticScore += 150;
+      if (wantsDark && (item.tone === "Dark & Gritty" || item.genres.includes("Thriller") || item.genres.includes("Horror"))) semanticScore += 150;
+      if (wantsMystery && (item.tone === "Mind-Bending" || item.genres.includes("Mystery") || item.genres.includes("Sci-Fi"))) semanticScore += 150;
+      if (wantsAction && (item.genres.includes("Action") || item.pacing === "Breakneck")) semanticScore += 150;
+      if (wantsComedy && (item.genres.includes("Comedy") || item.tone === "Playful & Vibrant")) semanticScore += 150;
+
       for (const token of strippedTokens) {
         if (
           titleLower.includes(token) ||
@@ -3321,7 +3340,8 @@ export async function searchGlobalMedia(
           tokenMatches++;
         }
       }
-      score += tokenMatches * 30;
+      
+      score += (tokenMatches * 30) + semanticScore;
     }
 
     // 7. Overview keyword match
