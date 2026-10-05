@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import Link from "next/link";
 import { 
   getAnimeByCategory, 
@@ -20,7 +21,6 @@ import {
 } from "lucide-react";
 import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
 
-export const dynamic = 'force-dynamic';
 
 
 export const metadata = {

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import Hero from "./components/Hero";
 import AnimeRow from "./components/AnimeRow";
 import AiringSchedule from "./components/AiringSchedule";
@@ -18,7 +19,6 @@ import {
 } from "./lib/tmdb";
 import { 
 
-export const dynamic = 'force-dynamic';
 
   Sparkles, 
   GitFork, 

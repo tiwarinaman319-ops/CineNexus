@@ -1,4 +1,4 @@
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 import { searchAnime } from "../lib/anilist";
 import { searchGlobalMedia } from "../lib/tmdb";

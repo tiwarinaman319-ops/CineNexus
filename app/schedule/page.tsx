@@ -1,8 +1,8 @@
+export const dynamic = 'force-dynamic';
 import Link from "next/link";
 import { getAiringToday } from "../lib/anilist";
 import { Calendar, PlayCircle, Clock, Tv, ExternalLink, Sparkles, AlertCircle } from "lucide-react";
 
-export const dynamic = 'force-dynamic';
 
 
 export const metadata = {

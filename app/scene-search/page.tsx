@@ -26,7 +26,6 @@ import {
 import Link from "next/link";
 import VideoPlayer from "../components/VideoPlayer";
 
-export const dynamic = 'force-dynamic';
 
 
 interface SceneResult {

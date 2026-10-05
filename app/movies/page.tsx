@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import Link from "next/link";
 import { 
   getTrendingGlobal,
@@ -8,7 +9,6 @@ import {
 } from "../lib/tmdb";
 import { 
 
-export const dynamic = 'force-dynamic';
 
   Film, 
   Sparkles, 
