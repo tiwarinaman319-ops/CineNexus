@@ -4,7 +4,7 @@ export interface GlobalMatchMedia {
   id: string | number;
   tmdbId?: number;
   title: string;
-  category: "hollywood" | "bollywood" | "kdrama" | "series" | "animation";
+  category: "hollywood" | "bollywood" | "kdrama" | "series" | "animation" | "chinese" | "german";
   coverImage: string;
   bannerImage: string | null;
   releaseYear: number | string;

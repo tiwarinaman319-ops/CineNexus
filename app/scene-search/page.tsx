@@ -49,7 +49,7 @@ interface SceneResult {
   genres: string[];
   streamLinks: {
     hianime: string;
-    hianime: string;
+    crunchyroll: string;
     youtube: string;
   };
 }

@@ -998,7 +998,7 @@ export async function POST(req: Request) {
             rating: media?.averageScore ? `${media.averageScore}%` : "88%",
             streamLinks: {
               hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(item.animeTitle)}`,
-              hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(item.animeTitle)}`,
+              crunchyroll: `https://www.crunchyroll.com/search?q=${encodeURIComponent(item.animeTitle)}`,
               youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(item.youtubeSearchQuery)}`
             }
           };
@@ -1022,7 +1022,7 @@ export async function POST(req: Request) {
             youtubeSearchQuery: item.youtubeSearchQuery,
             streamLinks: {
               hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(item.animeTitle)}`,
-              hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(item.animeTitle)}`,
+              crunchyroll: `https://www.crunchyroll.com/search?q=${encodeURIComponent(item.animeTitle)}`,
               youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(item.youtubeSearchQuery)}`
             }
           };
@@ -1103,7 +1103,7 @@ export async function POST(req: Request) {
             genres: media.genres || [],
             streamLinks: {
               hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(animeTitle)}`,
-              hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(animeTitle)}`,
+              crunchyroll: `https://www.crunchyroll.com/search?q=${encodeURIComponent(animeTitle)}`,
               youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${animeTitle} ${char.name.full} scene`)}`
             }
           });
@@ -1160,7 +1160,7 @@ export async function POST(req: Request) {
             genres: media.genres || [],
             streamLinks: {
               hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(animeTitle)}`,
-              hianime: `https://hianimes.se/search?keyword=${encodeURIComponent(animeTitle)}`,
+              crunchyroll: `https://www.crunchyroll.com/search?q=${encodeURIComponent(animeTitle)}`,
               youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${animeTitle} iconic clip`)}`
             }
           };

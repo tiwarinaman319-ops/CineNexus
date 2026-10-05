@@ -195,7 +195,7 @@ export default async function FreeHubPage({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {animeResults.map((anime) => (
+              {animeResults.map((anime: AnimeResult) => (
                 <Link
                   href={`/anime/${anime.id}`}
                   key={anime.id}
