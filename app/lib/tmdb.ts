@@ -1,3 +1,5 @@
+import { getLiveMediaById, searchLiveGlobalCatalog } from "@/app/lib/liveMediaFallback";
+
 // TMDB Global Entertainment Intelligence & Streaming Data Layer
 // Complete Worldwide Coverage: American, Indian, Chinese, Korean, German, Spanish, Japanese, and Global Media
 
@@ -257,10 +259,10 @@ export function createDynamicMediaItem(searchQuery: string): GlobalMediaItem {
 }
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
-const TMDB_API_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
+const TMDB_API_KEY = process.env.TMDB_API_KEY || "";
 
 // Curated high-fidelity worldwide entertainment database spanning all major regions
-export const COMPREHENSIVE_GLOBAL_CATALOG: GlobalMediaItem[] = [
+const RAW_GLOBAL_CATALOG: GlobalMediaItem[] = [
   // ==========================================
   // 1. AMERICAN / HOLLYWOOD (MOVIES & SERIES)
   // ==========================================
@@ -2967,6 +2969,10 @@ export const COMPREHENSIVE_GLOBAL_CATALOG: GlobalMediaItem[] = [
   }
 ];
 
+export const COMPREHENSIVE_GLOBAL_CATALOG: GlobalMediaItem[] = Array.from(
+  new Map(RAW_GLOBAL_CATALOG.map((item) => [item.id, item])).values()
+);
+
 // Helper to fetch directly from TMDB when an API key is present
 async function fetchFromTMDB(endpoint: string, params: Record<string, string> = {}) {
   if (!TMDB_API_KEY) return null;
@@ -3035,11 +3041,6 @@ export const getGlobalAnimation = async () => COMPREHENSIVE_GLOBAL_CATALOG.filte
 // 10. Get Details by ID
 export async function getMediaDetails(id: string | number): Promise<GlobalMediaItem | null> {
   const cleanId = String(id).toLowerCase().trim();
-  
-  if (cleanId.startsWith("dynamic-")) {
-    const rawTitle = decodeURIComponent(cleanId.replace("dynamic-", "").replace(/-/g, " "));
-    return createDynamicMediaItem(rawTitle);
-  }
 
   const found = COMPREHENSIVE_GLOBAL_CATALOG.find(c => 
     String(c.id).toLowerCase() === cleanId || 
@@ -3048,6 +3049,15 @@ export async function getMediaDetails(id: string | number): Promise<GlobalMediaI
   );
 
   if (found) return found;
+
+  // Live lookup for itunes-*, tvmaze-*, or dynamic-* entries
+  const liveMatch = await getLiveMediaById(cleanId).catch(() => null);
+  if (liveMatch) return liveMatch;
+
+  if (cleanId.startsWith("dynamic-")) {
+    const rawTitle = decodeURIComponent(cleanId.replace("dynamic-", "").replace(/-/g, " "));
+    return createDynamicMediaItem(rawTitle);
+  }
 
   // Fallback for any other arbitrary ID/title
   if (cleanId.length >= 2 && !cleanId.startsWith("tmdb-")) {
@@ -3358,11 +3368,27 @@ export async function searchGlobalMedia(
     .sort((a, b) => b.score - a.score)
     .map(res => res.item);
 
+  // Merge live results from iTunes Movies + TVMaze so ANY movie/series is searchable
+  if (allowDynamicFallback && q.length >= 2) {
+    const liveItems = await searchLiveGlobalCatalog(aliasResolved).catch(() => []);
+    if (liveItems.length > 0) {
+      const existingTitles = new Set(matchingItems.map(m => m.title.toLowerCase()));
+      const merged = [...matchingItems];
+      for (const live of liveItems) {
+        if (!existingTitles.has(live.title.toLowerCase())) {
+          existingTitles.add(live.title.toLowerCase());
+          merged.push(live);
+        }
+      }
+      return merged;
+    }
+  }
+
   if (matchingItems.length > 0) {
     return matchingItems;
   }
 
-  // Universal Fallback: If no catalog match and query has at least 2 characters, generate dynamic item with realistic poster & working streaming links
+  // Universal Fallback: If no catalog or live match and query has at least 2 characters
   if (allowDynamicFallback && q.length >= 2) {
     return [createDynamicMediaItem(aliasResolved)];
   }
@@ -3422,8 +3448,15 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     isFree: true
   });
 
-  // 3. HiAnime (for Anime, Asian drama & Donghua)
-  if (media.category === "chinese" || media.category === "korean" || media.category === "japanese" || media.genres.includes("Animation") || media.genres.includes("Donghua")) {
+  // 3. AnimeSalt & HiAnime (for Anime, Cartoons, Asian drama & Donghua)
+  if (media.category === "chinese" || media.category === "korean" || media.category === "japanese" || media.genres.includes("Animation") || media.genres.includes("Donghua") || media.genres.includes("Anime") || media.genres.includes("Cartoon")) {
+    free.push({
+      site: "AnimeSalt (Anime & Cartoons)",
+      type: "free",
+      url: `https://animesalt.cc/?s=${encodeURIComponent(media.title)}`,
+      badge: "🧂 Free Hindi/Sub/Dub",
+      isFree: true
+    });
     free.push({
       site: "HiAnime (Portal)",
       type: "free",
@@ -3454,7 +3487,48 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     });
   }
 
-  // 5. Tubi TV (North American Free AVOD)
+  // 5. Plex Free Movies & TV (Global Free Legal AVOD)
+  free.push({
+    site: "Plex Free Movies & TV",
+    type: "free",
+    url: `https://watch.plex.tv/search?q=${encodeURIComponent(media.title)}`,
+    badge: "🟢 100% Free Legal AVOD",
+    isFree: true,
+    quality: "HD"
+  });
+
+  // 6. Amazon MX Player (India Free AVOD)
+  if (media.category === "indian" || media.category === "korean" || media.category === "chinese") {
+    free.push({
+      site: "Amazon MX Player",
+      type: "free",
+      url: `https://www.mxplayer.in/search?q=${encodeURIComponent(media.title)}`,
+      badge: "🇮🇳 Free Hindi & Dubbed",
+      isFree: true
+    });
+  }
+
+  // 7. Bilibili (Free Anime & Donghua)
+  if (media.category === "chinese" || media.category === "japanese" || media.genres.includes("Animation") || media.genres.includes("Donghua")) {
+    free.push({
+      site: "Bilibili TV",
+      type: "free",
+      url: `https://www.bilibili.tv/en/search-result?q=${encodeURIComponent(media.title)}`,
+      badge: "🟢 Free Anime & Donghua",
+      isFree: true
+    });
+  }
+
+  // 8. Internet Archive (Free Public Domain & Classics)
+  free.push({
+    site: "Internet Archive",
+    type: "free",
+    url: `https://archive.org/search?query=${encodeURIComponent(media.title)}&and%5B%5D=mediatype%3A%22movies%22`,
+    badge: "🟢 Free Public Archive",
+    isFree: true
+  });
+
+  // 9. Tubi TV (North American Free AVOD)
   free.push({
     site: "Tubi TV",
     type: "free",
@@ -3464,7 +3538,7 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     quality: "Full HD"
   });
 
-  // 6. Pluto TV
+  // 10. Pluto TV
   free.push({
     site: "Pluto TV",
     type: "free",

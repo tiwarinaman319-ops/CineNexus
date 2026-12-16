@@ -90,7 +90,11 @@ export default function BoardsPage() {
       setLoading(false);
     });
 
-    const handleUpdate = () => loadFromLocalStorage();
+    const handleUpdate = () => {
+      if (!auth.currentUser) {
+        loadFromLocalStorage();
+      }
+    };
     window.addEventListener("favorites-updated", handleUpdate);
     window.addEventListener("storage", handleUpdate);
 
@@ -114,15 +118,19 @@ export default function BoardsPage() {
       }
     }
 
+    setBoards((prev) => prev.filter((i) => String(i.animeId) !== String(animeId)));
+
     try {
       const local = localStorage.getItem("anime_favorites");
-      let items: SavedItem[] = local ? JSON.parse(local) : [];
-      items = items.filter((i) => String(i.animeId) !== String(animeId));
-      localStorage.setItem("anime_favorites", JSON.stringify(items));
-      setBoards(items);
+      if (local) {
+        const items: SavedItem[] = JSON.parse(local).filter(
+          (i: SavedItem) => String(i.animeId) !== String(animeId)
+        );
+        localStorage.setItem("anime_favorites", JSON.stringify(items));
+      }
       window.dispatchEvent(new Event("favorites-updated"));
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      console.error(err);
     }
   };
 

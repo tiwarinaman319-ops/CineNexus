@@ -86,7 +86,11 @@ export default function WatchlistPage() {
       setLoading(false);
     });
 
-    const handleUpdate = () => loadFromLocalStorage();
+    const handleUpdate = () => {
+      if (!auth.currentUser) {
+        loadFromLocalStorage();
+      }
+    };
     window.addEventListener("watchlist-updated", handleUpdate);
     window.addEventListener("storage", handleUpdate);
 
@@ -110,15 +114,19 @@ export default function WatchlistPage() {
       }
     }
 
+    setWatchlist((prev) => prev.filter((i) => String(i.animeId) !== String(animeId)));
+
     try {
       const local = localStorage.getItem("anime_watchlist");
-      let items: SavedItem[] = local ? JSON.parse(local) : [];
-      items = items.filter((i) => String(i.animeId) !== String(animeId));
-      localStorage.setItem("anime_watchlist", JSON.stringify(items));
-      setWatchlist(items);
+      if (local) {
+        const items: SavedItem[] = JSON.parse(local).filter(
+          (i: SavedItem) => String(i.animeId) !== String(animeId)
+        );
+        localStorage.setItem("anime_watchlist", JSON.stringify(items));
+      }
       window.dispatchEvent(new Event("watchlist-updated"));
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      console.error(err);
     }
   };
 

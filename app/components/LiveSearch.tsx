@@ -1,0 +1,338 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { 
+  Search, 
+  X, 
+  Sparkles, 
+  Star, 
+  Play, 
+  Film, 
+  Tv, 
+  ExternalLink, 
+  ArrowRight,
+  Loader2
+} from "lucide-react";
+import { InstantSearchResult } from "../api/search/route";
+
+interface LiveSearchProps {
+  placeholder?: string;
+  variant?: "sidebar" | "hero" | "modal";
+  onSelectResult?: () => void;
+  autoFocus?: boolean;
+}
+
+export default function LiveSearch({
+  placeholder = "Search anime, movies, series...",
+  variant = "sidebar",
+  onSelectResult,
+  autoFocus = false
+}: LiveSearchProps) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<InstantSearchResult[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Close when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Debounced search fetch
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setIsOpen(true);
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setResults(data.results || []);
+        }
+      } catch (err: any) {
+        if (err.name !== "AbortError") {
+          console.error("Live search failed:", err);
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    }, 180); // 180ms debounce for lightning-fast feedback halfway through typing
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  // Keyboard navigation
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : results.length - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (selectedIndex >= 0 && results[selectedIndex]) {
+        router.push(results[selectedIndex].href);
+        setIsOpen(false);
+        if (onSelectResult) onSelectResult();
+      } else if (query.trim()) {
+        router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+        setIsOpen(false);
+        if (onSelectResult) onSelectResult();
+      }
+    }
+  };
+
+  const handleClear = () => {
+    setQuery("");
+    setResults([]);
+    setIsOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const isHero = variant === "hero";
+  const isModal = variant === "modal";
+
+  return (
+    <div ref={containerRef} className={`relative w-full ${isHero ? "max-w-2xl mx-auto" : ""}`}>
+      {/* Search Input Box */}
+      <div 
+        className={`relative flex items-center transition-all ${
+          isHero 
+            ? "bg-[#0a0c14]/90 border border-white/20 rounded-2xl p-2 shadow-[0_0_35px_rgba(168,85,247,0.25)] focus-within:border-purple-500/80 focus-within:shadow-[0_0_40px_rgba(168,85,247,0.4)]"
+            : isModal
+              ? "bg-neutral-900 border border-white/20 rounded-2xl p-2.5 shadow-xl focus-within:border-purple-500"
+              : "bg-white/5 border border-white/10 rounded-xl py-1.5 px-2.5 focus-within:border-purple-500/80 focus-within:ring-1 focus-within:ring-purple-500/50"
+        }`}
+      >
+        {/* Animated Search Icon / Loading indicator */}
+        <div className="flex items-center justify-center shrink-0 pl-1 pr-2">
+          {isLoading ? (
+            <Loader2 className={`${isHero ? "w-5 h-5" : "w-4 h-4"} text-purple-400 animate-spin`} />
+          ) : (
+            <Search className={`${isHero ? "w-5 h-5 text-purple-400" : "w-3.5 h-3.5 text-neutral-400"} transition-colors`} />
+          )}
+        </div>
+
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          autoFocus={autoFocus}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelectedIndex(-1);
+          }}
+          onFocus={() => {
+            if (results.length > 0) setIsOpen(true);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className={`w-full bg-transparent text-white placeholder-neutral-500 focus:outline-none ${
+            isHero ? "text-sm sm:text-base py-1.5" : isModal ? "text-sm py-1" : "text-xs py-1"
+          }`}
+        />
+
+        {/* Clear Button */}
+        {query && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors mr-1"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {/* Search Submit Button for Hero */}
+        {isHero && (
+          <button
+            type="button"
+            onClick={() => {
+              if (query.trim()) {
+                router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+                setIsOpen(false);
+              }
+            }}
+            className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-xs sm:text-sm transition-all shadow-lg flex items-center gap-1.5 ml-1"
+          >
+            <span>Search</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Floating Instant Search Results Dropdown */}
+      {isOpen && (
+        <div 
+          className={`absolute left-0 right-0 z-50 mt-2 bg-[#0a0c13]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden transition-all animate-in fade-in slide-in-from-top-2 duration-200 ${
+            isHero ? "max-h-[75vh]" : isModal ? "max-h-[65vh]" : "max-h-[70vh] w-[110%] -left-[5%]"
+          }`}
+        >
+          {/* Status Bar */}
+          <div className="px-4 py-2.5 bg-neutral-900/80 border-b border-white/10 flex items-center justify-between text-xs">
+            <span className="font-bold text-neutral-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+              {isLoading ? "Searching catalog..." : `Instant Results for "${query}"`}
+            </span>
+            <span className="text-[10px] text-neutral-500">
+              {results.length} found
+            </span>
+          </div>
+
+          {/* Results List */}
+          <div className="overflow-y-auto max-h-[50vh] divide-y divide-white/5 scrollbar-hide">
+            {results.length === 0 && !isLoading && (
+              <div className="p-6 text-center">
+                <p className="text-xs text-neutral-400">No instant matches found for "{query}".</p>
+                <Link
+                  href={`/search?q=${encodeURIComponent(query)}`}
+                  onClick={() => {
+                    setIsOpen(false);
+                    if (onSelectResult) onSelectResult();
+                  }}
+                  className="mt-3 inline-block px-4 py-1.5 rounded-xl bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-bold hover:bg-purple-600 hover:text-white transition-all"
+                >
+                  Search Deep Worldwide Database
+                </Link>
+              </div>
+            )}
+
+            {results.map((item, idx) => {
+              const isSelected = selectedIndex === idx;
+              return (
+                <Link
+                  key={`${item.id}-${idx}`}
+                  href={item.href}
+                  onClick={() => {
+                    setIsOpen(false);
+                    if (onSelectResult) onSelectResult();
+                  }}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  className={`flex items-center gap-3.5 p-3 transition-colors ${
+                    isSelected ? "bg-purple-600/20 text-white" : "hover:bg-white/5 text-neutral-200"
+                  }`}
+                >
+                  {/* Poster Thumbnail */}
+                  <div className="w-12 h-16 rounded-xl overflow-hidden bg-neutral-900 shrink-0 border border-white/10 relative">
+                    {item.posterImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img 
+                        src={item.posterImage} 
+                        alt={item.title} 
+                        className="w-full h-full object-cover" 
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-600">
+                        {item.type}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Metadata & Title */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      {item.type === "anime" ? (
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                          🎌 ANIME
+                        </span>
+                      ) : item.type === "tv" ? (
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                          📺 SERIES
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                          🎬 MOVIE
+                        </span>
+                      )}
+                      <span className="text-[10px] text-neutral-400 font-semibold">
+                        {item.year}
+                      </span>
+                      {item.rating > 0 && (
+                        <span className="text-[10px] font-bold text-amber-300 flex items-center gap-0.5">
+                          <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                          {item.rating}
+                        </span>
+                      )}
+                    </div>
+
+                    <h4 className="text-xs sm:text-sm font-bold text-white truncate">
+                      {item.title}
+                    </h4>
+
+                    {item.originalTitle && (
+                      <p className="text-[10px] text-neutral-400 truncate italic">
+                        {item.originalTitle}
+                      </p>
+                    )}
+
+                    {item.overview && (
+                      <p className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">
+                        {item.overview}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Direct Watch Indicator */}
+                  <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-[11px] font-bold text-purple-300 group-hover:bg-purple-600 group-hover:text-white transition-all">
+                    <Play className="w-3 h-3 fill-current" />
+                    <span className="hidden sm:inline">Watch Free</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Bottom Full Search Link */}
+          {query.trim().length >= 2 && (
+            <div className="p-2.5 bg-neutral-900/90 border-t border-white/10 text-center">
+              <Link
+                href={`/search?q=${encodeURIComponent(query.trim())}`}
+                onClick={() => {
+                  setIsOpen(false);
+                  if (onSelectResult) onSelectResult();
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-purple-600/30 border border-white/10 text-xs font-bold text-purple-300 hover:text-white transition-all flex items-center justify-center gap-2"
+              >
+                <span>View all full results in Search Console</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

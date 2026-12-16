@@ -913,13 +913,16 @@ function calculateMatchScore(item: SceneKnowledgeItem, queryText: string): numbe
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { 
-      query = "", 
-      characterVisuals = "", 
-      sceneAction = "", 
-      quote = "", 
-      genre = ""
-    } = body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    }
+
+    const toSafeStr = (v: unknown) => (typeof v === "string" ? v.slice(0, 200).trim() : "");
+    const query = toSafeStr(body.query);
+    const characterVisuals = toSafeStr(body.characterVisuals);
+    const sceneAction = toSafeStr(body.sceneAction);
+    const quote = toSafeStr(body.quote);
+    const genre = toSafeStr(body.genre);
 
     // Combine all fields into a rich descriptive query
     const combinedQuery = [query, characterVisuals, sceneAction, quote, genre]
@@ -1176,8 +1179,8 @@ export async function POST(req: Request) {
       results: dynamicResults
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Scene engine error:", error);
-    return NextResponse.json({ error: error.message || "Failed to process scene search" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process scene search" }, { status: 500 });
   }
 }

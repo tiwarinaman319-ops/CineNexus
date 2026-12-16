@@ -24,7 +24,7 @@ export default function LoginPage() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
-      window.location.href = "/watchlist";
+      window.location.href = "/";
     } catch (err: any) {
       setError(err.message || "An error occurred during authentication.");
     } finally {
@@ -36,7 +36,7 @@ export default function LoginPage() {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
-      window.location.href = "/watchlist";
+      window.location.href = "/";
     } catch (err: any) {
       setError(err.message || "Failed to sign in with Google.");
     }
@@ -52,7 +52,7 @@ export default function LoginPage() {
     } catch {
       // ignore
     }
-    window.location.href = "/watchlist";
+    window.location.href = "/";
   };
 
   return (

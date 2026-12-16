@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Play, Star, Sparkles, Film, Tv } from "lucide-react";
+import { Play, Star, Film, Tv } from "lucide-react";
 import { GlobalMediaItem } from "../lib/tmdb";
 
 interface GlobalMediaRowProps {
@@ -53,7 +53,7 @@ export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: Gl
       <div className="flex overflow-x-auto gap-5 px-6 md:px-12 pb-6 snap-x snap-mandatory scrollbar-hide">
         {mediaList.map((item, idx) => (
           <motion.div
-            key={item.id}
+            key={`${item.id}-${idx}`}
             initial={{ opacity: 0, scale: 0.94 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
@@ -62,7 +62,7 @@ export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: Gl
           >
             <Link
               href={`/media/${item.id}`}
-              className="block w-[170px] md:w-[230px] group relative rounded-2xl overflow-hidden bg-neutral-900/90 border border-white/10 shadow-xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] hover:border-purple-500/50 transition-all duration-500"
+              className="block w-[155px] sm:w-[180px] md:w-[220px] 2xl:w-[260px] group relative rounded-2xl overflow-hidden bg-neutral-900/90 border border-white/10 shadow-xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] hover:border-purple-500/50 focus-visible:border-purple-400 transition-all duration-500"
             >
               <div className="aspect-[2/3] w-full relative overflow-hidden bg-neutral-950">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

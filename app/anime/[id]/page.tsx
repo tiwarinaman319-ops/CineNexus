@@ -1,10 +1,11 @@
 import { getAnimeDetails } from "../../lib/anilist";
 import { getMediaDetails } from "../../lib/tmdb";
 import VideoPlayer from "../../components/VideoPlayer";
+import OmniStreamPlayer, { POPULAR_ANIME_TMDB_MAP } from "../../components/OmniStreamPlayer";
 import WatchlistButton from "../../components/WatchlistButton";
 import FavoriteButton from "../../components/FavoriteButton";
 import { redirect } from "next/navigation";
-import { ExternalLink, Database, Globe } from "lucide-react";
+import { ExternalLink, Database, Globe, Play, Sparkles } from "lucide-react";
 
 type ExternalLinkItem = {
   site: string;
@@ -27,6 +28,9 @@ type AnimeDetails = {
     id?: string | null;
     site?: string | null;
   };
+  episodes?: number | null;
+  genres?: string[];
+  averageScore?: number;
   characters?: {
     edges: {
       role: string;
@@ -141,9 +145,26 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
   const characterList = anime.characters?.edges || [];
   const animeRefLinks = getAnimeReferenceLinks(anime);
 
+  // Server-side TMDB ID resolution so embed players work instantly
+  const strAnimeId = String(anime.id);
+  let animeTmdbId: number | string | undefined = POPULAR_ANIME_TMDB_MAP[strAnimeId];
+  if (!animeTmdbId) {
+    try {
+      const mappingRes = await fetch(`https://api.ani.zip/mappings?anilist_id=${strAnimeId}`, {
+        next: { revalidate: 86400 }
+      });
+      if (mappingRes.ok) {
+        const mappingData = await mappingRes.json();
+        animeTmdbId = mappingData?.mappings?.themoviedb_id || mappingData?.mappings?.tmdb_id;
+      }
+    } catch (e) {
+      // fallback
+    }
+  }
+
   return (
     <main className="min-h-screen bg-neutral-950 text-white pb-20">
-      <div className="w-full h-[40vh] relative">
+      <div className="w-full h-[32vh] sm:h-[38vh] md:h-[42vh] relative">
         {anime.bannerImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={anime.bannerImage} alt="Banner" className="w-full h-full object-cover opacity-50" />
@@ -153,15 +174,15 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
         <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 to-transparent" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 -mt-32 relative z-10">
-        <div className="flex flex-col md:flex-row gap-8">
-          <div className="w-48 md:w-64 shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 -mt-20 sm:-mt-28 md:-mt-32 relative z-10">
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8">
+          <div className="w-44 sm:w-52 md:w-64 mx-auto md:mx-0 shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={anime.coverImage?.large ?? ""} alt="Cover" className="w-full h-auto object-cover" />
           </div>
 
-          <div className="pt-4 md:pt-32 flex-1">
-            <h1 className="text-4xl md:text-5xl font-black mb-4">{anime.title.english || anime.title.romaji}</h1>
+          <div className="pt-2 md:pt-32 flex-1 min-w-0">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black mb-4">{anime.title.english || anime.title.romaji}</h1>
             <p className="text-neutral-300 text-base md:text-lg max-w-3xl leading-relaxed mb-6">{cleanDescription}</p>
             <div className="flex flex-wrap gap-4 mb-8">
               <WatchlistButton 
@@ -195,6 +216,37 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
               </div>
             )}
           </div>
+        </div>
+
+        {/* Self-Dependent Direct In-Site Video Stream Player (CineJoy, Flixer, VidSrc, HiAnime Engine) */}
+        <div className="mt-12 bg-neutral-900/60 border border-white/10 p-6 md:p-8 rounded-3xl shadow-2xl backdrop-blur-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-black uppercase tracking-wider mb-2">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>OmniStream Multi-Server Engine</span>
+              </div>
+              <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-2.5">
+                <Play className="w-6 h-6 text-purple-400 fill-purple-400" />
+                <span>Stream &amp; Watch Episodes Online</span>
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-xs font-bold text-emerald-400">100% Free • In-Site Player</span>
+            </div>
+          </div>
+
+          <OmniStreamPlayer
+            title={anime.title.english || anime.title.romaji}
+            mediaType="anime"
+            tmdbId={animeTmdbId}
+            anilistId={anime.id}
+            youtubeId={anime.trailer?.id || undefined}
+            totalEpisodes={anime.episodes || 12}
+            bannerImage={anime.bannerImage || anime.coverImage?.large || undefined}
+            category="Japanese Anime"
+          />
         </div>
 
         {fullStreamingLinks.length > 0 ? (
@@ -256,7 +308,18 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 
-            {/* 2. HiAnime Portal Direct */}
+            {/* 2. AnimeSalt (Free Anime & Cartoons Hindi/Sub/Dub) */}
+            <a
+              href={`https://animesalt.cc/?s=${encodeURIComponent(anime.title.english || anime.title.romaji)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500 hover:text-black shadow-sm"
+            >
+              <span>🧂 Watch on AnimeSalt</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            {/* 3. HiAnime Portal Direct */}
             <a
               href="https://hianimes.se/"
               target="_blank"

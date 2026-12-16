@@ -5,6 +5,7 @@ import { searchGlobalMedia } from "../lib/tmdb";
 import AnimeGrid from "../components/AnimeGrid";
 import Link from "next/link";
 import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
+import LiveSearch from "../components/LiveSearch";
 import { 
   ArrowLeft, 
   Search, 
@@ -260,23 +261,10 @@ export default async function SearchPage({
 
         {/* Universal Search Bar */}
         <div className="max-w-3xl mx-auto mb-8">
-          <form action="/search" method="GET" className="relative">
-            <Search className="w-5 h-5 absolute left-5 top-4 md:top-4.5 text-neutral-400" />
-            <input
-              type="text"
-              name="q"
-              defaultValue={q}
-              placeholder="Search anime, cartoons, Hollywood, Bollywood, K-Dramas, C-Dramas, German cinema..."
-              className="w-full pl-14 pr-28 py-3.5 md:py-4 bg-neutral-900/90 border border-white/15 rounded-2xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm md:text-base shadow-2xl backdrop-blur-xl"
-            />
-            {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
-            <button
-              type="submit"
-              className="absolute right-2.5 inset-y-2.5 px-5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-90 text-white font-bold text-xs md:text-sm rounded-xl transition-all shadow-md"
-            >
-              Search
-            </button>
-          </form>
+          <LiveSearch
+            placeholder="Search anime, cartoons, Hollywood, Bollywood, K-Dramas, C-Dramas, German cinema..."
+            variant="hero"
+          />
 
           {/* Quick Search Chips */}
           <div className="flex flex-wrap gap-2 mt-4 justify-center">

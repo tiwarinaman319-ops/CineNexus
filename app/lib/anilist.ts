@@ -43,12 +43,10 @@ export async function getTrendingAnime() {
 
 // 1. Fetches anime by category (Trending, Popular, Chinese Donghua, Korean Aeni)
 export async function getAnimeByCategory(sort: string, country?: string) {
-  const countryFilter = country ? `, countryOfOrigin: "${country}"` : "";
-  
   const query = `
-    query {
+    query ($sort: [MediaSort], $country: CountryCode) {
       Page(page: 1, perPage: 15) {
-        media(sort: ${sort}, type: ANIME, isAdult: false${countryFilter}) {
+        media(sort: $sort, type: ANIME, isAdult: false, countryOfOrigin: $country) {
           id
           title {
             english
@@ -62,10 +60,15 @@ export async function getAnimeByCategory(sort: string, country?: string) {
     }
   `;
 
+  const variables: Record<string, unknown> = { sort: [sort] };
+  if (country) {
+    variables.country = country;
+  }
+
   const response = await fetch('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables }),
     next: { revalidate: 3600 } 
   });
 
@@ -92,6 +95,9 @@ export async function getAnimeDetails(id: string) {
           id
           site
         }
+        episodes
+        genres
+        averageScore
         externalLinks {
           site
           url

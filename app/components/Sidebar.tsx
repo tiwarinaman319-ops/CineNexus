@@ -1,7 +1,12 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { auth } from "../lib/firebase";
+import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
+import LiveSearch from "./LiveSearch";
+import MobileSearchModal from "./MobileSearchModal";
 import { 
   Home, 
   Compass, 
@@ -16,12 +21,51 @@ import {
   Globe,
   Tv,
   Calendar,
-  Layers,
-  Search
+  LogOut,
+  UserCheck,
+  Search,
+  Trophy
 } from "lucide-react";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        setIsGuest(false);
+      } else {
+        try {
+          setIsGuest(Boolean(localStorage.getItem("cine_guest_session")));
+        } catch {
+          setIsGuest(false);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore if not signed into Firebase
+    }
+    try {
+      localStorage.removeItem("cine_guest_session");
+    } catch {
+      // ignore
+    }
+    setUser(null);
+    setIsGuest(false);
+    window.dispatchEvent(new Event("auth-state-changed"));
+    router.push("/login");
+  };
 
   const exploreLinks = [
     { name: "Home", href: "/", icon: Home },
@@ -31,6 +75,7 @@ export default function Sidebar() {
     { name: "Airing Schedule", href: "/schedule", icon: Calendar, tag: "Today" },
     { name: "Browse All", href: "/browse", icon: Compass },
     { name: "Live Free Channels", href: "/free", icon: Globe, tag: "Free Streams" },
+    { name: "Live Sports", href: "/sports", icon: Trophy, tag: "Live" },
     { name: "My Watchlist", href: "/watchlist", icon: Bookmark },
     { name: "Curated Boards", href: "/boards", icon: LayoutDashboard },
   ];
@@ -44,8 +89,8 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <aside className="w-64 h-screen fixed left-0 top-0 border-r border-white/5 bg-black/40 backdrop-blur-3xl p-6 hidden md:flex flex-col z-50">
+      {/* Desktop & Smart TV Persistent Sidebar */}
+      <aside className="w-64 2xl:w-72 h-screen fixed left-0 top-0 border-r border-white/5 bg-black/40 backdrop-blur-3xl p-6 hidden md:flex flex-col z-50">
         
         {/* Brand Header */}
         <Link href="/" className="flex items-center gap-3 mb-6 text-white font-black text-2xl tracking-tighter group">
@@ -59,17 +104,9 @@ export default function Sidebar() {
         </Link>
 
         <nav className="flex-1 space-y-2 overflow-y-auto scrollbar-hide pr-2">
-          {/* Universal Search Bar */}
+          {/* Universal Search Bar with Instant Typeahead */}
           <div className="mb-4">
-            <form action="/search" method="GET" className="relative w-full">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-neutral-500" />
-              <input 
-                name="q" 
-                type="text" 
-                placeholder="Search anime, movies, series..." 
-                className="w-full bg-white/5 border border-white/10 rounded-xl py-2 pl-9 pr-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all" 
-              />
-            </form>
+            <LiveSearch placeholder="Search anime, movies, series..." variant="sidebar" />
           </div>
           
           {/* Core Working Webpages */}
@@ -127,8 +164,8 @@ export default function Sidebar() {
           <a href="https://hianimes.se/" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/5 transition-all text-xs font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> HiAnime (Free)
           </a>
-          <a href="https://hianimes.se" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/5 transition-all text-xs font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span> HiAnime (Free)
+          <a href="https://animesalt.cc/" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-cyan-300 hover:bg-white/5 transition-all text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> AnimeSalt (Anime &amp; Cartoons)
           </a>
           <a href="https://crunchyroll.com" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/5 transition-all text-xs font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-orange-400"></span> Crunchyroll (Free Tier)
@@ -150,6 +187,15 @@ export default function Sidebar() {
           </a>
           <a href="https://pluto.tv" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-blue-400 hover:bg-white/5 transition-all text-xs font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span> Pluto TV (US/UK Region)
+          </a>
+          <a href="https://watch.plex.tv" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-amber-400 hover:bg-white/5 transition-all text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Plex Free Movies &amp; TV
+          </a>
+          <a href="https://www.mxplayer.in" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-sky-400 hover:bg-white/5 transition-all text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span> Amazon MX Player (Free)
+          </a>
+          <a href="https://archive.org/details/movies" target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-400 hover:text-emerald-400 hover:bg-white/5 transition-all text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Internet Archive (Classics)
           </a>
 
           {/* Official Paid Streaming Services */}
@@ -194,35 +240,67 @@ export default function Sidebar() {
 
         {/* Account / Login */}
         <div className="mt-4 pt-4 border-t border-white/10">
-          <Link href="/login" className="flex items-center justify-center gap-2 w-full py-2 bg-neutral-900 border border-white/10 text-white text-xs font-bold rounded-xl hover:bg-white/5 transition-colors">
-            Account / Log In
-          </Link>
+          {user || isGuest ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+                <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-[11px] text-neutral-200 font-semibold truncate">
+                  {user?.email || "Guest Explorer"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex items-center justify-center gap-2 w-full py-2 bg-neutral-900 border border-white/10 text-neutral-300 hover:text-red-400 text-xs font-bold rounded-xl hover:bg-white/5 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <Link href="/login" className="flex items-center justify-center gap-2 w-full py-2 bg-neutral-900 border border-white/10 text-white text-xs font-bold rounded-xl hover:bg-white/5 transition-colors">
+              Account / Log In
+            </Link>
+          )}
         </div>
       </aside>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#070709]/95 backdrop-blur-2xl border-t border-white/10 px-2 py-2 flex items-center justify-around">
-        <Link href="/" className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname === "/" ? "text-purple-400 font-bold" : "text-neutral-400"}`}>
+      {/* Mobile Bottom Navigation Bar with Safe-Area & 44px Touch Targets */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#070709]/95 backdrop-blur-2xl border-t border-white/10 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+        <Link href="/" className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname === "/" ? "text-purple-400 font-bold" : "text-neutral-400"}`}>
           <Home className="w-4 h-4" />
           <span className="text-[9px]">Home</span>
         </Link>
-        <Link href="/anime" className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/anime") ? "text-purple-400 font-bold" : "text-neutral-400"}`}>
+        <button 
+          onClick={() => setIsMobileSearchOpen(true)}
+          className="min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold text-neutral-300 hover:text-purple-400 transition-colors"
+        >
+          <Search className="w-4 h-4 text-purple-400" />
+          <span className="text-[9px] font-bold text-purple-300">Search</span>
+        </button>
+        <Link href="/anime" className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/anime") ? "text-purple-400 font-bold" : "text-neutral-400"}`}>
           <Sparkles className="w-4 h-4" />
           <span className="text-[9px]">Anime</span>
         </Link>
-        <Link href="/movies" className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/movies") ? "text-amber-400 font-bold" : "text-neutral-400"}`}>
+        <Link href="/movies" className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/movies") ? "text-amber-400 font-bold" : "text-neutral-400"}`}>
           <Film className="w-4 h-4" />
           <span className="text-[9px]">Movies</span>
         </Link>
-        <Link href="/series" className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/series") ? "text-cyan-400 font-bold" : "text-neutral-400"}`}>
+        <Link href="/series" className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/series") ? "text-cyan-400 font-bold" : "text-neutral-400"}`}>
           <Tv className="w-4 h-4" />
           <span className="text-[9px]">Series</span>
         </Link>
-        <Link href="/watchlist" className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/watchlist") ? "text-rose-400 font-bold" : "text-neutral-400"}`}>
+        <Link href="/watchlist" className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-xs font-semibold ${pathname.startsWith("/watchlist") ? "text-rose-400 font-bold" : "text-neutral-400"}`}>
           <Bookmark className="w-4 h-4" />
           <span className="text-[9px]">Saved</span>
         </Link>
       </nav>
+
+      {/* Full-Screen Mobile Search Modal Triggered From Bottom Nav */}
+      <MobileSearchModal
+        isOpen={isMobileSearchOpen}
+        onClose={() => setIsMobileSearchOpen(false)}
+      />
     </>
   );
 }

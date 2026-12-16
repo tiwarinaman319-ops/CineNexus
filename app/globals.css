@@ -1,5 +1,52 @@
 @import "tailwindcss";
 
+html,
+body {
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mobile touch responsiveness & Smart TV D-pad scroll-into-view margins */
+a,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  touch-action: manipulation;
+  scroll-margin-top: 5rem;
+  scroll-margin-bottom: 5rem;
+  scroll-margin-inline: 2.5rem;
+}
+
+/* High-contrast Smart TV / D-pad / keyboard focus indicator */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #c084fc;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(168, 85, 247, 0.25);
+}
+
+/* 10-foot Smart TV scaling on 1080p/4K TV viewports */
+@media (min-width: 1920px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom Dark Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

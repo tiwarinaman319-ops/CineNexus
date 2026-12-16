@@ -1,28 +1,148 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
 import { 
   Play, 
   Sparkles, 
-  Globe, 
-  GitFork, 
-  Languages, 
-  SlidersHorizontal, 
+  Star, 
   ChevronRight, 
+  ChevronLeft, 
+  Plus, 
+  Tv, 
   Film, 
-  Tv,
-  Flame,
-  User,
-  Star,
-  Compass,
-  Calendar
+  Info, 
+  Flame, 
+  Radio, 
+  ShieldCheck,
+  Calendar,
+  Layers,
+  Compass
 } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import LiveSearch from "./LiveSearch";
 import { auth } from "../lib/firebase";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 
+interface FeaturedHeroItem {
+  id: string | number;
+  title: string;
+  tagline: string;
+  overview: string;
+  backdropImage: string;
+  posterImage: string;
+  href: string;
+  type: "anime" | "movie" | "tv";
+  rating: string;
+  year: string;
+  genres: string[];
+  badge: string;
+  quality: string;
+  durationOrEpisodes: string;
+}
+
+const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
+  {
+    id: "153518",
+    title: "Solo Leveling",
+    tagline: "Arise. The Shadow Monarch Awakens.",
+    overview: "In a world where hunters battle deadly monsters, Sung Jinwoo, ridiculed as the weakest hunter of all mankind, awakens a secretive quest log that only he can see.",
+    backdropImage: "https://images.alphacoders.com/134/1346067.png",
+    posterImage: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx153518-7F0ODHjOzFSp.jpg",
+    href: "/anime/153518",
+    type: "anime",
+    rating: "8.7",
+    year: "2024",
+    genres: ["Action", "Fantasy", "Supernatural"],
+    badge: "#1 Trending Anime Worldwide",
+    quality: "1080p FHD",
+    durationOrEpisodes: "12 Episodes • S2 Confirmed"
+  },
+  {
+    id: "us-oppenheimer",
+    title: "Oppenheimer",
+    tagline: "The World Forever Changes.",
+    overview: "The story of J. Robert Oppenheimer's role in the development of the atomic bomb, exploring moral devastation, political witch-hunts, and cosmic dread.",
+    backdropImage: "https://image.tmdb.org/t/p/w1280/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg",
+    posterImage: "https://image.tmdb.org/t/p/w780/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+    href: "/media/us-oppenheimer",
+    type: "movie",
+    rating: "8.9",
+    year: "2023",
+    genres: ["Biography", "Drama", "History", "Thriller"],
+    badge: "7x Academy Award Winner",
+    quality: "4K Ultra HD",
+    durationOrEpisodes: "3h 0min • Masterpiece"
+  },
+  {
+    id: "166240",
+    title: "Demon Slayer: Hashira Training",
+    tagline: "Prepare For The Final Battle.",
+    overview: "Tanjiro visits the Stone Hashira, Himejima, who intends to prepare him for the coming battles. The training to become a Hashira is intense and demanding.",
+    backdropImage: "https://images8.alphacoders.com/135/1350619.jpeg",
+    posterImage: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx166240-6R345GZsm6eS.jpg",
+    href: "/anime/166240",
+    type: "anime",
+    rating: "8.8",
+    year: "2024",
+    genres: ["Action", "Fantasy", "Historical"],
+    badge: "Ufotable Visual Spectacle",
+    quality: "1080p FHD",
+    durationOrEpisodes: "8 Episodes • Infinity Castle Next"
+  },
+  {
+    id: "de-dark",
+    title: "Dark",
+    tagline: "The Question Is Not Where, But When.",
+    overview: "A missing child sets four families on a frantic hunt for answers as they unearth a mind-bending mystery that spans three generations in the eerie town of Winden.",
+    backdropImage: "https://image.tmdb.org/t/p/w1280/3lBDg3i6nn5R2NKICJknXxI78vP.jpg",
+    posterImage: "https://image.tmdb.org/t/p/w780/apbrbWs8M9lyOpJYU5WXrpFbk1Z.jpg",
+    href: "/media/de-dark",
+    type: "tv",
+    rating: "8.8",
+    year: "2020",
+    genres: ["Sci-Fi", "Mystery", "Drama", "Crime"],
+    badge: "Cult German Masterpiece",
+    quality: "1080p FHD",
+    durationOrEpisodes: "3 Seasons • Complete Saga"
+  },
+  {
+    id: "in-rrr",
+    title: "RRR: Rise Roar Revolt",
+    tagline: "Fire and Water Clash in British India.",
+    overview: "A fearless revolutionary and an officer in the British force, who once shared a deep friendship, decide to join forces to wage an epic war against British tyranny.",
+    backdropImage: "https://image.tmdb.org/t/p/w1280/7eT0bHhE1R3b0X9u7D9rZ1h6x4z.jpg",
+    posterImage: "https://image.tmdb.org/t/p/w780/nEufeZlyAOLqO2brrs0yeMu1Q2P.jpg",
+    href: "/media/in-rrr",
+    type: "movie",
+    rating: "8.1",
+    year: "2022",
+    genres: ["Action", "Drama", "Adventure"],
+    badge: "Golden Globe & Oscar Winner",
+    quality: "4K Dolby Vision",
+    durationOrEpisodes: "3h 7min • High Octane"
+  },
+  {
+    id: "us-breaking-bad",
+    title: "Breaking Bad",
+    tagline: "All Hail the King.",
+    overview: "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing and selling methamphetamine with a former student to secure his family's future.",
+    backdropImage: "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+    posterImage: "https://image.tmdb.org/t/p/w780/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg",
+    href: "/media/us-breaking-bad",
+    type: "tv",
+    rating: "9.5",
+    year: "2013",
+    genres: ["Crime", "Drama", "Thriller"],
+    badge: "#1 Highest Rated TV Series Ever",
+    quality: "1080p FHD",
+    durationOrEpisodes: "5 Seasons • 62 Episodes"
+  }
+];
+
 export default function Hero() {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const [user, setUser] = useState<FirebaseUser | null>(null);
 
   useEffect(() => {
@@ -32,205 +152,297 @@ export default function Hero() {
     return () => unsubscribe();
   }, []);
 
-  const scrollToBrowse = () => {
-    document.getElementById("browse")?.scrollIntoView({ behavior: "smooth" });
+  // Auto-advance slides every 6.5 seconds unless paused
+  useEffect(() => {
+    if (isPaused) return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % FEATURED_HERO_ITEMS.length);
+    }, 6500);
+    return () => clearInterval(interval);
+  }, [isPaused]);
+
+  const currentItem = FEATURED_HERO_ITEMS[currentIndex];
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) =>
+      prev === 0 ? FEATURED_HERO_ITEMS.length - 1 : prev - 1
+    );
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % FEATURED_HERO_ITEMS.length);
   };
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-[92vh] px-6 text-center overflow-hidden pt-6">
-      {/* Deep Immersive Atmospheric Backdrop Glows */}
-      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-15%] left-[-10%] w-[65%] h-[65%] bg-purple-700/25 blur-[150px] rounded-full animate-pulse mix-blend-screen" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-rose-600/20 blur-[150px] rounded-full animate-pulse mix-blend-screen delay-1000" />
-        <div className="absolute top-[25%] right-[25%] w-[35%] h-[35%] bg-indigo-600/20 blur-[120px] rounded-full mix-blend-screen" />
+    <div 
+      className="relative w-full min-h-[92vh] flex flex-col justify-between overflow-hidden pt-4 pb-12 select-none"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      {/* Dynamic Background Backdrop with Crossfade Animation */}
+      <div className="absolute inset-0 z-0 overflow-hidden bg-[#050608]">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentItem.id}
+            initial={{ opacity: 0, scale: 1.05 }}
+            animate={{ opacity: 0.42, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="absolute inset-0 w-full h-full"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={currentItem.backdropImage}
+              alt={currentItem.title}
+              className="w-full h-full object-cover filter brightness-95"
+            />
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Cinematic Multi-Angle Lighting & Gradient Vignettes */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050608] via-[#050608]/75 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#050608] via-[#050608]/85 to-transparent sm:w-3/4" />
+        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#050608] to-transparent opacity-80" />
+        
+        {/* Soft Ambient Color Glow */}
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/20 rounded-full blur-[160px] pointer-events-none" />
+        <div className="absolute top-1/3 right-10 w-80 h-80 bg-rose-600/15 rounded-full blur-[150px] pointer-events-none" />
       </div>
 
-      <div className="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center">
-        {/* Floating Futuristic Badge */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.6, type: "spring", bounce: 0.4 }}
-          className="mb-6 inline-flex items-center gap-3 px-5 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-xl shadow-[0_0_30px_rgba(168,85,247,0.15)] text-xs md:text-sm font-semibold text-neutral-200 cursor-default"
-        >
-          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-purple-500 to-rose-500 text-white">
-            <Sparkles className="w-3 h-3" />
+      {/* Top Banner Tag */}
+      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pt-4 md:pt-6 flex items-center justify-between">
+        <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-xl text-xs font-semibold text-neutral-200 shadow-lg">
+          <span className="flex h-2 w-2 relative">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          CineNexus AI • Universal Cinema &amp; Anime Intelligence
-          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">
-            AniList + TMDB
+          <span className="text-[11px] uppercase tracking-wider font-bold">
+            Flixer &amp; CineJoy OmniStream Active
           </span>
-        </motion.div>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-200 border border-purple-500/50 font-black">
+            100% Free
+          </span>
+        </div>
 
-        {/* Global Scaled Typography */}
-        <motion.h1 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="text-5xl sm:text-7xl md:text-[6.5rem] font-black tracking-tight leading-[0.95] text-transparent bg-clip-text bg-gradient-to-br from-white via-neutral-100 to-neutral-400 drop-shadow-2xl"
-        >
-          Beyond Reality. <br className="hidden sm:block" /> 
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-rose-400 filter drop-shadow-[0_0_30px_rgba(236,72,153,0.4)]">
-            Every Dimension.
-          </span>
-        </motion.h1>
+        {/* Flixer-like Slide Counter Indicator */}
+        <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-neutral-400 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10 backdrop-blur-md">
+          <span className="text-white font-black">{currentIndex + 1}</span>
+          <span>/</span>
+          <span>{FEATURED_HERO_ITEMS.length}</span>
+        </div>
+      </div>
+
+      {/* Main Hero Showcase Content */}
+      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full my-auto py-8">
+        <div className="max-w-3xl">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentItem.id}
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.5, ease: "easeOut" }}
+            >
+              {/* Feature Badges & Metadata */}
+              <div className="flex flex-wrap items-center gap-2.5 mb-3.5">
+                <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white text-[11px] font-black uppercase tracking-wider shadow-md shadow-purple-600/30">
+                  {currentItem.badge}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 text-white text-[11px] font-bold border border-white/10">
+                  {currentItem.quality}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 text-neutral-300 text-[11px] font-semibold">
+                  {currentItem.year}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 text-neutral-300 text-[11px] font-semibold">
+                  {currentItem.durationOrEpisodes}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1">
+                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                  {currentItem.rating}
+                </span>
+              </div>
+
+              {/* Huge Cinematic Title */}
+              <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-white tracking-tight leading-[1] mb-3 drop-shadow-[0_4px_25px_rgba(0,0,0,0.8)]">
+                {currentItem.title}
+              </h1>
+
+              {/* Tagline */}
+              <p className="text-sm sm:text-base font-semibold text-purple-300 mb-3 italic">
+                {currentItem.tagline}
+              </p>
+
+              {/* Overview */}
+              <p className="text-sm sm:text-base text-neutral-300 line-clamp-3 leading-relaxed max-w-2xl mb-5">
+                {currentItem.overview}
+              </p>
+
+              {/* Genre Pills */}
+              <div className="flex flex-wrap gap-2 mb-8">
+                {currentItem.genres.map((genre) => (
+                  <span
+                    key={genre}
+                    className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-neutral-300 font-medium"
+                  >
+                    {genre}
+                  </span>
+                ))}
+              </div>
+
+              {/* Flixer-Style Action Buttons */}
+              <div className="flex flex-wrap items-center gap-3.5">
+                <Link
+                  href={currentItem.href}
+                  className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white font-black text-sm md:text-base flex items-center gap-2.5 transition-all shadow-[0_0_35px_rgba(236,72,153,0.5)] hover:scale-105 active:scale-95"
+                >
+                  <Play className="w-5 h-5 fill-white" />
+                  <span>Watch Now Free</span>
+                </Link>
+
+                <Link
+                  href={currentItem.href}
+                  className="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm md:text-base flex items-center gap-2 transition-all backdrop-blur-md hover:border-white/30"
+                >
+                  <Info className="w-4 h-4 text-neutral-300" />
+                  <span>Overview &amp; Servers</span>
+                </Link>
+
+                <Link
+                  href="/free"
+                  className="px-5 py-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center gap-2 transition-all"
+                >
+                  <Tv className="w-4 h-4 text-emerald-400" />
+                  <span className="hidden sm:inline">100% Free Hub</span>
+                  <span className="sm:hidden">Free</span>
+                </Link>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Flixer-Style Live Search & Slide Switcher Footer Section */}
+      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pt-4">
         
-        <motion.p 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-6 text-sm sm:text-base md:text-lg text-neutral-300 max-w-3xl font-normal leading-relaxed"
-        >
-          Stream top Japanese masterpieces, nostalgic childhood cartoons, Donghua, and Aeni—seamlessly unified with Hollywood blockbusters, Bollywood epics, K-Dramas, and German sagas.
-        </motion.p>
-
-        {/* Natural Language Semantic Scene Search Prompt */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          className="w-full max-w-2xl mt-8"
-        >
-          <form action="/scene-search" method="GET" className="relative group">
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 via-pink-500 to-indigo-500 rounded-2xl blur opacity-30 group-hover:opacity-60 transition duration-500" />
-            <div className="relative flex items-center bg-[#090a0f] border border-white/10 rounded-2xl p-2 shadow-2xl">
-              <Sparkles className="w-5 h-5 text-purple-400 ml-3 shrink-0 animate-pulse" />
-              <input 
-                name="q" 
-                type="text" 
-                placeholder='Search moments: "Chemistry teacher blowing up office" or "RRR tiger jump"'
-                className="w-full bg-transparent px-3 py-2 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none"
-              />
-              <button 
-                type="submit" 
-                className="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-xs sm:text-sm transition-all shadow-lg flex items-center gap-1.5"
-              >
-                <span>Semantic Search</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-[11px] text-neutral-400">
-            <span className="font-semibold text-neutral-500">Popular Scenes:</span>
-            <Link href="/scene-search?q=chemistry+teacher+blows+up+office" className="hover:text-purple-300 transition-colors underline decoration-purple-500/30">Breaking Bad explosion</Link>
-            <span>•</span>
-            <Link href="/scene-search?q=The+Untamed+cliff+fall" className="hover:text-pink-300 transition-colors underline decoration-pink-500/30">The Untamed Cliff</Link>
-            <span>•</span>
-            <Link href="/scene-search?q=RRR+tiger+jump" className="hover:text-amber-300 transition-colors underline decoration-amber-500/30">RRR Tiger Jump</Link>
-            <span>•</span>
-            <Link href="/scene-search?q=Dark+cave+bunker+door" className="hover:text-cyan-300 transition-colors underline decoration-cyan-500/30">Dark Time Portal</Link>
+        {/* Instant Live Search Bar right inside the Hero */}
+        <div className="mb-8">
+          <div className="max-w-2xl mx-auto text-center mb-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-300">
+              <Sparkles className="w-3.5 h-3.5 text-purple-400 animate-pulse" />
+              <span>Instant AI Search • Shows Results As You Type</span>
+            </span>
           </div>
-        </motion.div>
 
-        {/* Primary Action Buttons (Original Anime Portal Auth + Live Channels Restored) */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
-          className="mt-8 flex flex-wrap items-center justify-center gap-4"
-        >
-          {user ? (
-            <button 
-              onClick={scrollToBrowse}
-              className="px-8 py-3.5 bg-white text-black font-extrabold rounded-2xl hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.4)] flex items-center justify-center gap-2.5 group relative overflow-hidden"
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-white via-neutral-200 to-white opacity-0 group-hover:opacity-100 transition-opacity" />
-              <Play className="w-4 h-4 fill-black relative z-10 group-hover:scale-110 transition-transform duration-300" />
-              <span className="relative z-10 text-sm md:text-base">Continue Watching</span>
-            </button>
-          ) : (
-            <Link 
-              href="/login"
-              className="px-8 py-3.5 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-extrabold rounded-2xl hover:scale-105 transition-all shadow-[0_0_40px_rgba(236,72,153,0.4)] flex items-center justify-center gap-2.5 group relative overflow-hidden"
-            >
-              <User className="w-4 h-4 relative z-10" />
-              <span className="relative z-10 text-sm md:text-base">Create Account to Unlock</span>
+          <LiveSearch
+            placeholder="Type any movie, anime, or series (e.g. 'Solo Leveling', 'Oppenheimer', 'Dark')..."
+            variant="hero"
+          />
+
+          {/* Quick Trending Searches Chips */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs">
+            <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">
+              Quick Pick:
+            </span>
+            <Link href="/anime/153518" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-purple-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              Solo Leveling
             </Link>
-          )}
+            <Link href="/media/us-oppenheimer" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-amber-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              Oppenheimer
+            </Link>
+            <Link href="/search?q=Doraemon" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-cyan-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              Doraemon
+            </Link>
+            <Link href="/media/de-dark" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-yellow-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              Dark
+            </Link>
+            <Link href="/media/us-breaking-bad" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-rose-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              Breaking Bad
+            </Link>
+            <Link href="/media/in-rrr" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-emerald-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
+              RRR
+            </Link>
+          </div>
+        </div>
 
-          {/* Live Channels Page (Original Free Streaming from Anime Portal) */}
-          <Link 
-            href="/free"
-            className="px-6 py-3.5 bg-neutral-900/80 backdrop-blur-xl text-white font-bold rounded-2xl border border-white/10 hover:bg-neutral-800 hover:border-red-500/50 transition-all flex items-center justify-center gap-2.5 group shadow-[0_0_20px_rgba(0,0,0,0.5)]"
-          >
-            <Tv className="w-4 h-4 text-red-500 group-hover:text-red-400 transition-colors" />
-            <span className="text-sm md:text-base">Live Channels</span>
-          </Link>
+        {/* Flixer-Style Slide Navigation Thumbnails */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/10">
+          
+          {/* Left: Platform Guarantee */}
+          <div className="flex items-center gap-3 text-neutral-400 text-xs">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold">
+              <ShieldCheck className="w-4 h-4 text-purple-400" />
+            </div>
+            <div>
+              <p className="font-bold text-white text-xs">
+                Zero Ads Player • Multi-Cluster Mirror Network
+              </p>
+              <p className="text-[10px] text-neutral-500">
+                Direct in-site playback powered by CineJoy, Flixer, VidSrc &amp; EmbedSU
+              </p>
+            </div>
+          </div>
 
-          {/* Core Capability Shortcuts */}
-          <Link 
-            href="/lore-graph"
-            className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-emerald-500/50 hover:bg-emerald-500/10 text-white font-bold text-xs md:text-sm transition-all duration-300 backdrop-blur-md"
-          >
-            <GitFork className="w-4 h-4 text-emerald-400" />
-            Lore Graph
-          </Link>
+          {/* Right: Slide Selector Thumbnails with Prev/Next Controls */}
+          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 scrollbar-hide">
+            <button
+              onClick={handlePrev}
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 transition-colors shrink-0"
+              aria-label="Previous Slide"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
 
-          <Link 
-            href="/immersion-player"
-            className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-cyan-500/50 hover:bg-cyan-500/10 text-white font-bold text-xs md:text-sm transition-all duration-300 backdrop-blur-md"
-          >
-            <Languages className="w-4 h-4 text-cyan-400" />
-            Immersion Player
-          </Link>
+            <div className="flex items-center gap-2">
+              {FEATURED_HERO_ITEMS.map((item, idx) => {
+                const isActive = currentIndex === idx;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setCurrentIndex(idx)}
+                    className={`relative rounded-xl overflow-hidden transition-all duration-300 shrink-0 text-left border ${
+                      isActive
+                        ? "w-28 sm:w-36 h-12 border-purple-500 ring-2 ring-purple-500/50 shadow-lg shadow-purple-500/30 scale-105"
+                        : "w-10 sm:w-12 h-12 border-white/10 opacity-50 hover:opacity-100 hover:border-white/30"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.backdropImage || item.posterImage}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/50" />
 
-          <Link 
-            href="/matchmaker"
-            className="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-500/50 hover:bg-purple-500/10 text-white font-bold text-xs md:text-sm transition-all duration-300 backdrop-blur-md"
-          >
-            <SlidersHorizontal className="w-4 h-4 text-purple-400" />
-            Matchmaker
-          </Link>
-        </motion.div>
+                    {isActive && (
+                      <div className="absolute inset-0 p-1.5 flex flex-col justify-end bg-gradient-to-t from-black via-black/40 to-transparent">
+                        <span className="text-[9px] font-black text-white truncate leading-tight">
+                          {item.title}
+                        </span>
+                        <span className="text-[8px] text-purple-300 font-extrabold truncate">
+                          ★ {item.rating} • {item.quality}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-        {/* Quick Cultural & Category Anchors (Original Anime Portal tags + Global) */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.2, delay: 0.6 }}
-          className="mt-14 flex flex-wrap justify-center items-center gap-4 md:gap-7 text-xs font-bold text-neutral-400 tracking-wide uppercase"
-        >
-          <a href="#airing" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Calendar className="w-3.5 h-3.5 text-rose-500 group-hover:scale-110 transition-transform" />
-            <span>Airing Today</span>
-          </a>
-          <a href="#trending" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Flame className="w-3.5 h-3.5 text-orange-500 group-hover:scale-110 transition-transform" />
-            <span>Trending Anime</span>
-          </a>
-          <a href="#cartoons" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
-            <span>Cartoons (DBZ, Doraemon)</span>
-          </a>
-          <a href="#donghua" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Globe className="w-3.5 h-3.5 text-blue-500 group-hover:scale-110 transition-transform" />
-            <span>Donghua</span>
-          </a>
-          <a href="#aeni" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Sparkles className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
-            <span>Aeni</span>
-          </a>
-          <a href="#american" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Film className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform" />
-            <span>Hollywood 🇺🇸</span>
-          </a>
-          <a href="#indian" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Star className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
-            <span>Indian Cinema 🇮🇳</span>
-          </a>
-          <a href="#korean" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Tv className="w-3.5 h-3.5 text-pink-400 group-hover:scale-110 transition-transform" />
-            <span>K-Drama 🇰🇷</span>
-          </a>
-          <a href="#german" className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group">
-            <Compass className="w-3.5 h-3.5 text-yellow-400 group-hover:scale-110 transition-transform" />
-            <span>German Series 🇩🇪</span>
-          </a>
-        </motion.div>
+            <button
+              onClick={handleNext}
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 transition-colors shrink-0"
+              aria-label="Next Slide"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
       </div>
 
       {/* Decorative Bottom Fade */}
-      <div className="absolute bottom-0 w-full h-24 bg-gradient-to-t from-[#050505] to-transparent pointer-events-none z-10" />
+      <div className="absolute bottom-0 w-full h-12 bg-gradient-to-t from-[#050608] to-transparent pointer-events-none z-10" />
     </div>
   );
 }

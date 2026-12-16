@@ -1,5 +1,8 @@
 import { getMediaDetails, getStreamingProvidersForMedia, getReferenceLinksForMedia, COMPREHENSIVE_GLOBAL_CATALOG } from "../../lib/tmdb";
 import VideoPlayer from "../../components/VideoPlayer";
+import OmniStreamPlayer from "../../components/OmniStreamPlayer";
+import WatchlistButton from "../../components/WatchlistButton";
+import FavoriteButton from "../../components/FavoriteButton";
 import Link from "next/link";
 import { 
   Play, 
@@ -45,7 +48,7 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
   return (
     <main className="min-h-screen bg-[#06070a] text-white pb-24 relative overflow-x-hidden">
       {/* Immersive Backdrop Banner */}
-      <div className="w-full h-[50vh] md:h-[60vh] relative overflow-hidden">
+      <div className="w-full h-[34vh] sm:h-[44vh] md:h-[58vh] relative overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img 
           src={media.backdropImage || media.posterImage} 
@@ -57,7 +60,7 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Content Container */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 -mt-44 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 -mt-24 sm:-mt-32 md:-mt-44 relative z-10">
         
         {/* Back Button */}
         <Link 
@@ -71,7 +74,7 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
         <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
           
           {/* Poster & Actions */}
-          <div className="w-56 md:w-72 shrink-0">
+          <div className="w-44 sm:w-56 md:w-72 mx-auto md:mx-0 shrink-0">
             <div className="rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-neutral-900 group relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img 
@@ -93,6 +96,19 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
 
             {/* Smart Capability Actions */}
             <div className="mt-5 space-y-2.5">
+              <div className="flex flex-wrap gap-2.5">
+                <WatchlistButton
+                  animeId={String(media.id)}
+                  title={media.title}
+                  image={media.posterImage}
+                />
+                <FavoriteButton
+                  animeId={String(media.id)}
+                  title={media.title}
+                  image={media.posterImage}
+                />
+              </div>
+
               <Link 
                 href={`/immersion-player?mediaId=${media.id}&title=${encodeURIComponent(media.title)}&youtubeId=${media.trailerYoutubeId || ""}`}
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-cyan-500/25"
@@ -112,7 +128,7 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
           </div>
 
           {/* Details & Overview */}
-          <div className="flex-1 pt-2 md:pt-16">
+          <div className="flex-1 min-w-0 pt-2 md:pt-16">
             
             {/* Category and Year Pills */}
             <div className="flex flex-wrap items-center gap-2.5 mb-3">
@@ -132,7 +148,7 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
               )}
             </div>
 
-            <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight mb-2">
+            <h1 className="text-3xl sm:text-4xl md:text-6xl font-black text-white tracking-tight mb-2">
               {media.title}
             </h1>
             {media.originalTitle && media.originalTitle !== media.title && (
@@ -154,6 +170,37 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
             <p className="text-neutral-300 text-base md:text-lg leading-relaxed max-w-3xl mb-8">
               {media.overview}
             </p>
+
+            {/* Self-Dependent Direct In-Site Video Stream Player (CineJoy, Flixer, VidSrc, EmbedSU) */}
+            <div className="mb-10 p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 max-w-3xl backdrop-blur-xl shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-black uppercase tracking-wider mb-2">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>CineJoy &amp; Flixer Multi-Server Engine</span>
+                  </div>
+                  <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-2.5">
+                    <Play className="w-6 h-6 text-purple-400 fill-purple-400" />
+                    <span>Watch Full {media.mediaType === "tv" ? "Episodes" : "Movie"} Online</span>
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-xs font-bold text-emerald-400">100% Free • In-Site Player</span>
+                </div>
+              </div>
+
+              <OmniStreamPlayer
+                title={media.title}
+                mediaType={media.mediaType}
+                tmdbId={media.tmdbId || media.id}
+                youtubeId={media.youtubeFullVideoId || media.trailerYoutubeId}
+                totalEpisodes={media.episodesCount || 10}
+                totalSeasons={media.seasonsCount || 1}
+                bannerImage={media.backdropImage || media.posterImage}
+                category={media.countryName}
+              />
+            </div>
 
             {/* WHERE TO STREAM SECTION (FREE & PAID STREAMING SITES) */}
             <div className="mb-10 p-6 rounded-3xl bg-neutral-900/80 border border-white/10 max-w-3xl backdrop-blur-xl shadow-2xl">
