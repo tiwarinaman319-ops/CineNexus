@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Play, Star, Film, Tv } from "lucide-react";
+import { Play, Star, Film, Tv, ChevronLeft, ChevronRight } from "lucide-react";
 import { GlobalMediaItem } from "../lib/tmdb";
+import MediaPoster from "./MediaPoster";
 
 interface GlobalMediaRowProps {
   title: string;
@@ -13,17 +15,28 @@ interface GlobalMediaRowProps {
 }
 
 export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: GlobalMediaRowProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   if (!mediaList || mediaList.length === 0) return null;
+
+  const scrollByAmount = (direction: "left" | "right") => {
+    if (!scrollRef.current) return;
+    const distance = Math.max(scrollRef.current.clientWidth * 0.75, 320);
+    scrollRef.current.scrollBy({
+      left: direction === "left" ? -distance : distance,
+      behavior: "smooth",
+    });
+  };
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 35 }}
+      initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-      className="mb-14 relative z-10"
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      className="mb-10 relative z-10"
     >
-      <div className="px-6 md:px-12 mb-5 flex flex-col md:flex-row md:items-end justify-between gap-2">
+      <div className="px-4 sm:px-6 md:px-12 mb-4 flex flex-col md:flex-row md:items-end justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             {badge && (
@@ -37,20 +50,43 @@ export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: Gl
               </span>
             )}
           </div>
-          <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-3 tracking-tight">
-            <div className="w-1.5 h-7 bg-gradient-to-b from-indigo-500 via-purple-500 to-rose-500 rounded-full shadow-[0_0_15px_rgba(168,85,247,0.6)]" />
-            {title}
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white flex items-center gap-3 tracking-tight">
+            <div className="w-1.5 h-7 bg-gradient-to-b from-indigo-500 via-purple-500 to-rose-500 rounded-full shadow-[0_0_15px_rgba(168,85,247,0.6)] shrink-0" />
+            <span>{title}</span>
           </h2>
         </div>
-        <Link
-          href={`/search?category=${encodeURIComponent(title.toLowerCase())}`}
-          className="text-xs font-bold text-neutral-400 hover:text-white transition-colors uppercase tracking-wider self-start md:self-auto"
-        >
-          Explore All →
-        </Link>
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <div className="hidden md:flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => scrollByAmount("left")}
+              aria-label={`Scroll ${title} left`}
+              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByAmount("right")}
+              aria-label={`Scroll ${title} right`}
+              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <Link
+            href={`/search?category=${encodeURIComponent(title.toLowerCase())}`}
+            className="text-xs font-bold text-neutral-400 hover:text-white transition-colors uppercase tracking-wider ml-2"
+          >
+            Explore All →
+          </Link>
+        </div>
       </div>
 
-      <div className="flex overflow-x-auto gap-5 px-6 md:px-12 pb-6 snap-x snap-mandatory scrollbar-hide">
+      <div
+        ref={scrollRef}
+        className="flex overflow-x-auto gap-4 sm:gap-5 px-4 sm:px-6 md:px-12 pb-4 snap-x snap-mandatory scrollbar-hide"
+      >
         {mediaList.map((item, idx) => (
           <motion.div
             key={`${item.id}-${idx}`}
@@ -65,10 +101,11 @@ export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: Gl
               className="block w-[155px] sm:w-[180px] md:w-[220px] 2xl:w-[260px] group relative rounded-2xl overflow-hidden bg-neutral-900/90 border border-white/10 shadow-xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] hover:border-purple-500/50 focus-visible:border-purple-400 transition-all duration-500"
             >
               <div className="aspect-[2/3] w-full relative overflow-hidden bg-neutral-950">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <MediaPoster
                   src={item.posterImage || item.backdropImage}
                   alt={item.title}
+                  title={item.title}
+                  mediaType={item.mediaType}
                   className="object-cover w-full h-full group-hover:scale-108 transition-transform duration-700 ease-out"
                 />
 

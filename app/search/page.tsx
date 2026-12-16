@@ -8,7 +8,6 @@ import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
 import LiveSearch from "../components/LiveSearch";
 import { 
   ArrowLeft, 
-  Search, 
   Sparkles, 
   Star, 
   Play, 
@@ -95,7 +94,7 @@ export default async function SearchPage({
     else if (eng.includes(qLower) || rom.includes(qLower)) animeConfidence = 120;
     else animeConfidence = 70;
 
-    if (topAnime.characters?.edges?.some((e: any) => (e.node?.name?.full || "").toLowerCase().includes(qLower))) {
+    if (topAnime.characters?.edges?.some((e: { node?: { name?: { full?: string } } }) => (e.node?.name?.full || "").toLowerCase().includes(qLower))) {
       animeConfidence += 60;
     }
   }
@@ -109,7 +108,7 @@ export default async function SearchPage({
     else if (title.includes(qLower) || orig.includes(qLower)) globalConfidence = 120;
     else globalConfidence = 70;
 
-    if (topGlobal.cast?.some((c: any) => c.name.toLowerCase().includes(qLower) || c.character.toLowerCase().includes(qLower))) {
+    if (topGlobal.cast?.some((c: { name: string; character: string }) => c.name.toLowerCase().includes(qLower) || c.character.toLowerCase().includes(qLower))) {
       globalConfidence += 70;
     }
   }
@@ -150,7 +149,7 @@ export default async function SearchPage({
     const subtitle = topAnime.title?.romaji && topAnime.title?.romaji !== topAnime.title?.english ? topAnime.title.romaji : "";
     const cleanDesc = cleanDescription(topAnime.description) || "Iconic animated production streaming with complete episode archives, characters, and direct mirrors.";
     const ratingScore = topAnime.averageScore ? (topAnime.averageScore / 10).toFixed(1) : "8.5";
-    const cast = (topAnime.characters?.edges || []).slice(0, 4).map((e: any) => ({
+    const cast = (topAnime.characters?.edges || []).slice(0, 4).map((e: { node?: { name?: { full?: string }; image?: { medium?: string } } }) => ({
       name: e.node?.name?.full || "Character",
       role: "Lead Character",
       avatar: e.node?.image?.medium
@@ -186,7 +185,7 @@ export default async function SearchPage({
       matchReason: `Canonical AniList indexed title matching "${q}" with real-time character profiles.`
     };
   } else if (q && globalConfidence > 0 && topGlobal) {
-    const cast = (topGlobal.cast || []).slice(0, 4).map((c: any) => ({
+    const cast = (topGlobal.cast || []).slice(0, 4).map((c: { name: string; character: string }) => ({
       name: c.name,
       role: c.character
     }));
@@ -282,6 +281,48 @@ export default async function SearchPage({
               </Link>
             ))}
           </div>
+
+          {/* Always-Visible Top Direct Info & YouTube Search Bar */}
+          {q && (
+            <div className="mt-5 p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs">
+                <p className="font-bold text-white">
+                  Direct Lookup for &ldquo;{q}&rdquo;
+                </p>
+                <p className="text-neutral-400">
+                  View full info dossier or jump straight to YouTube results.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  href={`/media/dynamic-${encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"))}`}
+                  className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Full Info &amp; Player</span>
+                </Link>
+                <a
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(q + " full official")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                  <span>YouTube Search</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <a
+                  href={`https://www.imdb.com/find?q=${encodeURIComponent(q)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <span>IMDb</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ======================================================== */}

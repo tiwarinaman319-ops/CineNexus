@@ -9,3 +9,14 @@ export type { ReviewAnalysisReport } from "./reviewAnalysisAgent";
 
 export { runUserProfileAgent } from "./userProfileAgent";
 export type { SavedMediaEntry, UserTasteProfile } from "./userProfileAgent";
+
+export { SPORTS_SERVERS, SCORE_CENTERS } from "./sportsAgent";
+export type { SportsServer, ScoreCenter } from "./sportsAgent";
+
+export {
+  recordFeedbackSignal,
+  getSearchBoost,
+  getServerScore,
+  getLearningSnapshot,
+} from "./learningLoop";
+export type { FeedbackSignal } from "./learningLoop";

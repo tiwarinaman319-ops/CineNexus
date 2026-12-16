@@ -1,6 +1,7 @@
 import { searchAnime } from "@/app/lib/anilist";
 import { searchGlobalMedia } from "@/app/lib/tmdb";
 import { searchLiveMoviesAndSeries } from "@/app/lib/liveMediaFallback";
+import { getSearchBoost } from "@/app/lib/agents/learningLoop";
 
 export interface InstantSearchResult {
   id: string | number;
@@ -118,7 +119,9 @@ export async function runMovieSearchAgent(query: string, limit = 8): Promise<{
     if (aLower !== lowerQ && bLower === lowerQ) return 1;
     if (aLower.startsWith(lowerQ) && !bLower.startsWith(lowerQ)) return -1;
     if (!aLower.startsWith(lowerQ) && bLower.startsWith(lowerQ)) return 1;
-    return (b.rating || 0) - (a.rating || 0);
+    const aScore = (a.rating || 0) + getSearchBoost(q, a.title);
+    const bScore = (b.rating || 0) + getSearchBoost(q, b.title);
+    return bScore - aScore;
   });
 
   return {

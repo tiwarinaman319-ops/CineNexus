@@ -3,6 +3,8 @@ import VideoPlayer from "../../components/VideoPlayer";
 import OmniStreamPlayer from "../../components/OmniStreamPlayer";
 import WatchlistButton from "../../components/WatchlistButton";
 import FavoriteButton from "../../components/FavoriteButton";
+import ReviewAnalysisCard from "../../components/ReviewAnalysisCard";
+import MediaPoster from "../../components/MediaPoster";
 import Link from "next/link";
 import { 
   Play, 
@@ -14,11 +16,7 @@ import {
   ExternalLink,
   Tv,
   Film,
-  CheckCircle,
   ShieldCheck,
-  BookOpen,
-  MessageSquare,
-  Award,
   Database,
   Globe
 } from "lucide-react";
@@ -71,16 +69,17 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
           Back to Global Directory
         </Link>
 
-        <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
+        <div className="flex flex-col md:flex-row gap-8 lg:gap-12 items-start">
           
           {/* Poster & Actions */}
-          <div className="w-44 sm:w-56 md:w-72 mx-auto md:mx-0 shrink-0">
+          <div className="w-44 sm:w-56 md:w-72 mx-auto md:mx-0 shrink-0 self-start md:sticky md:top-8">
             <div className="rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-neutral-900 group relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img 
-                src={media.posterImage} 
-                alt={media.title} 
-                className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-500" 
+              <MediaPoster
+                src={media.posterImage}
+                alt={media.title}
+                title={media.title}
+                mediaType={media.mediaType}
+                className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/80 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/10">
                 <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -171,6 +170,17 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
               {media.overview}
             </p>
 
+            {/* AI Review & Consensus Analysis */}
+            <ReviewAnalysisCard
+              mediaId={media.id}
+              title={media.title}
+              rating={media.rating}
+              genres={media.genres}
+              tropes={media.tropes}
+              pacing={media.pacing}
+              tone={media.tone}
+            />
+
             {/* Self-Dependent Direct In-Site Video Stream Player (CineJoy, Flixer, VidSrc, EmbedSU) */}
             <div className="mb-10 p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 max-w-3xl backdrop-blur-xl shadow-2xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
@@ -195,8 +205,9 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
                 mediaType={media.mediaType}
                 tmdbId={media.tmdbId || media.id}
                 youtubeId={media.youtubeFullVideoId || media.trailerYoutubeId}
-                totalEpisodes={media.episodesCount || 10}
+                totalEpisodes={media.episodesCount || 12}
                 totalSeasons={media.seasonsCount || 1}
+                episodesPerSeason={media.episodesPerSeason}
                 bannerImage={media.backdropImage || media.posterImage}
                 category={media.countryName}
               />

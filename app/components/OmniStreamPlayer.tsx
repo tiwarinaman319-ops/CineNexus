@@ -1,24 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Tv, 
-  Film, 
-  Sparkles, 
-  Maximize2, 
-  Minimize2, 
-  Moon, 
-  Sun, 
-  RotateCcw, 
-  ChevronRight, 
-  ChevronLeft, 
-  Play, 
-  ShieldCheck, 
-  Radio, 
+import NativeVideoPlayer from "./NativeVideoPlayer";
+import { recordWatchHistory } from "../lib/watchHistory";
+import {
+  Sparkles,
+  RotateCcw,
+  ChevronRight,
+  ChevronLeft,
+  ShieldCheck,
+  Radio,
   Layers,
-  Info,
-  ExternalLink,
-  AlertCircle
 } from "lucide-react";
 
 export const POPULAR_ANIME_TMDB_MAP: Record<string, number> = {
@@ -62,12 +54,39 @@ export const POPULAR_ANIME_TMDB_MAP: Record<string, number> = {
   "1535": 13916, // Death Note
 };
 
+const ANILIST_SEASON_MAP: Record<string, number> = {
+  "129874": 2, // Demon Slayer Entertainment District
+  "145139": 3, // Demon Slayer Swordsmith Village
+  "166240": 4, // Demon Slayer Hashira Training
+  "145064": 2, // Jujutsu Kaisen Season 2
+  "153518": 2, // Solo Leveling Season 2
+  "99147": 3,  // Attack on Titan Season 3
+  "110277": 4, // Attack on Titan Final Season
+};
+
+function detectInitialSeason(title: string, anilistId?: number | string): number {
+  if (anilistId && ANILIST_SEASON_MAP[String(anilistId)]) {
+    return ANILIST_SEASON_MAP[String(anilistId)];
+  }
+  const match =
+    title.match(/\bseason\s*(\d+)\b/i) ||
+    title.match(/\b(\d+)(?:st|nd|rd|th)\s*season\b/i) ||
+    title.match(/\bpart\s*(\d+)\b/i) ||
+    title.match(/\bs(\d+)\b/i);
+  if (match && match[1]) {
+    const parsed = parseInt(match[1], 10);
+    if (parsed >= 1 && parsed <= 20) return parsed;
+  }
+  return 1;
+}
+
 export type StreamSource = {
   id: string;
   name: string;
   badge: string;
   quality: string;
   getUrl: (params: {
+    title: string;
     mediaType: "movie" | "tv" | "anime";
     targetId: number | string;
     season: number;
@@ -124,6 +143,13 @@ const STREAM_SERVERS: StreamSource[] = [
       }
       return `https://vidfast.pro/tv/${targetId}/${season}/${episode}?autoPlay=false`;
     }
+  },
+  {
+    id: "native-hls",
+    name: "Native Player",
+    badge: "In-Site HLS/MP4",
+    quality: "Zero Ads",
+    getUrl: () => ""
   }
 ];
 
@@ -135,6 +161,7 @@ interface OmniStreamPlayerProps {
   youtubeId?: string;
   totalEpisodes?: number;
   totalSeasons?: number;
+  episodesPerSeason?: Record<number, number>;
   bannerImage?: string;
   category?: string;
 }
@@ -147,53 +174,78 @@ export default function OmniStreamPlayer({
   youtubeId,
   totalEpisodes = 12,
   totalSeasons = 1,
+  episodesPerSeason,
   bannerImage,
-  category = "Worldwide"
 }: OmniStreamPlayerProps) {
   // Normalize clean initial TMDB ID (handles "tmdb-123", "tmdb-movie-123", "tmdb-tv-123")
   const initialTmdb = tmdbId ? String(tmdbId).replace(/^tmdb-(movie-|tv-)?/, "") : undefined;
   const [resolvedTmdbId, setResolvedTmdbId] = useState<string | number | undefined>(initialTmdb);
+  const [resolvedEpisodesCount, setResolvedEpisodesCount] = useState<number | null>(null);
   const [isResolvingId, setIsResolvingId] = useState<boolean>(!initialTmdb && !!anilistId);
 
+  const detectedSeason = detectInitialSeason(title, anilistId);
   const [selectedServer, setSelectedServer] = useState<string>(
     youtubeId ? "youtube-preview" : "flixer"
   );
-  const [currentSeason, setCurrentSeason] = useState<number>(1);
+  const [currentSeason, setCurrentSeason] = useState<number>(detectedSeason);
   const [currentEpisode, setCurrentEpisode] = useState<number>(1);
-  const [isTheater, setIsTheater] = useState<boolean>(false);
-  const [isLightsOff, setIsLightsOff] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [episodePage, setEpisodePage] = useState<number>(0);
+  const [jumpInput, setJumpInput] = useState<string>("");
+  const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
   const [reloadKey, setReloadKey] = useState<number>(0);
   const [shieldActive, setShieldActive] = useState<boolean>(false);
 
-  // Intercept attempts by embedded players to redirect the top-level window away
+  const handleSelectServer = (serverId: string) => {
+    setSelectedServer(serverId);
+    try {
+      localStorage.setItem("cinenexus_preferred_server", serverId);
+    } catch {
+      // ignore
+    }
+    fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "server_success", serverId }),
+    }).catch(() => {});
+  };
+
+  // Intercept attempts by any embedded player to redirect the main tab away
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (selectedServer !== "youtube-preview") {
-        e.preventDefault();
-        e.returnValue = "";
-      }
+      e.preventDefault();
+      e.returnValue = "";
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [selectedServer]);
+  }, []);
+
+  // Record title & current episode in Continue Watching history
+  useEffect(() => {
+    const href = window.location.pathname;
+    if (!href || href === "/") return;
+    recordWatchHistory({
+      href,
+      title,
+      image: bannerImage || "",
+      mediaType,
+      season: currentSeason,
+      episode: currentEpisode,
+    });
+  }, [title, mediaType, currentSeason, currentEpisode, bannerImage]);
 
   // Automatically resolve AniList ID to TMDB ID if tmdbId wasn't passed directly
   useEffect(() => {
-    if (resolvedTmdbId) {
-      setIsResolvingId(false);
-      return;
-    }
-    if (!anilistId) return;
+    if (resolvedTmdbId || !anilistId) return;
 
     const strId = String(anilistId);
     if (POPULAR_ANIME_TMDB_MAP[strId]) {
-      setResolvedTmdbId(POPULAR_ANIME_TMDB_MAP[strId]);
-      setIsResolvingId(false);
+      Promise.resolve().then(() => {
+        setResolvedTmdbId(POPULAR_ANIME_TMDB_MAP[strId]);
+        setIsResolvingId(false);
+      });
       return;
     }
 
-    setIsResolvingId(true);
     fetch(`https://api.ani.zip/mappings?anilist_id=${strId}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed");
@@ -206,6 +258,10 @@ export default function OmniStreamPlayer({
         } else {
           // Fallback to title search or anilistId
           setResolvedTmdbId(anilistId);
+        }
+        const aniZipEpCount = data?.episodes ? Object.keys(data.episodes).length : 0;
+        if (aniZipEpCount > 0) {
+          setResolvedEpisodesCount(aniZipEpCount);
         }
       })
       .catch(() => {
@@ -222,6 +278,7 @@ export default function OmniStreamPlayer({
 
   const activeServers = STREAM_SERVERS.filter((s) => {
     if (s.id === "youtube-preview") return !!youtubeId;
+    if (s.id === "native-hls") return true;
     return hasNumericPlaybackId;
   });
 
@@ -229,6 +286,7 @@ export default function OmniStreamPlayer({
     activeServers.find((s) => s.id === selectedServer) || activeServers[0] || STREAM_SERVERS[0];
 
   const currentUrl = currentServerObj.getUrl({
+    title,
     mediaType,
     targetId: targetPlaybackId,
     season: currentSeason,
@@ -236,40 +294,45 @@ export default function OmniStreamPlayer({
     youtubeId
   });
 
-  // Reset loading whenever server, episode, season or target ID changes
+  const streamKey = `${currentUrl}-${reloadKey}-${shieldActive}`;
+  const isLoading = loadedStreamKey !== streamKey;
+
+  // Fallback timeout so loading overlay clears even if an external iframe is slow
   useEffect(() => {
-    setIsLoading(true);
-    const timer = setTimeout(() => setIsLoading(false), 5000);
+    const timer = setTimeout(() => setLoadedStreamKey(streamKey), 5000);
     return () => clearTimeout(timer);
-  }, [selectedServer, currentSeason, currentEpisode, reloadKey, targetPlaybackId]);
+  }, [streamKey]);
 
-  // Allow Escape / TV Remote Back key to exit Theater or Lights Off mode
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsTheater(false);
-        setIsLightsOff(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  const seasonEpisodeCount = episodesPerSeason?.[currentSeason];
+  const episodeCount = Math.max(
+    seasonEpisodeCount || resolvedEpisodesCount || totalEpisodes || 12,
+    1
+  );
+  const seasonCount =
+    mediaType === "movie"
+      ? 1
+      : Math.min(
+          Math.max(
+            episodesPerSeason ? Object.keys(episodesPerSeason).length : 1,
+            totalSeasons || 1,
+            detectedSeason
+          ),
+          20
+        );
+  const EPISODES_PER_PAGE = 50;
+  const totalPages = Math.ceil(episodeCount / EPISODES_PER_PAGE);
+  const safePage = Math.min(episodePage, Math.max(totalPages - 1, 0));
+  const pageStart = safePage * EPISODES_PER_PAGE + 1;
+  const pageEnd = Math.min((safePage + 1) * EPISODES_PER_PAGE, episodeCount);
 
-  const episodeCount = Math.min(Math.max(totalEpisodes || 12, 1), 100);
-  const seasonCount = Math.min(Math.max(totalSeasons || 1, 1), 20);
+  const handleSelectEpisode = (ep: number) => {
+    const clamped = Math.max(1, Math.min(episodeCount, ep));
+    setCurrentEpisode(clamped);
+    setEpisodePage(Math.floor((clamped - 1) / EPISODES_PER_PAGE));
+  };
 
   return (
-    <>
-      {/* Lights Off Dimming Backdrop */}
-      {isLightsOff && (
-        <div 
-          onClick={() => setIsLightsOff(false)}
-          className="fixed inset-0 bg-black/95 z-40 transition-opacity duration-500 backdrop-blur-sm cursor-pointer"
-          title="Click anywhere to turn lights back on"
-        />
-      )}
-
-      <div className={`relative min-w-0 w-full transition-all duration-300 ${isLightsOff ? "z-50" : "z-10"} ${isTheater ? "max-w-none w-full" : "w-full"}`}>
+    <div className="relative min-w-0 w-full">
         
         {/* Top Control Bar & Badges */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3 p-3 rounded-2xl bg-neutral-900/90 border border-white/10 backdrop-blur-xl">
@@ -309,33 +372,12 @@ export default function OmniStreamPlayer({
             </button>
 
             <button
-              onClick={() => setIsLightsOff(!isLightsOff)}
-              title={isLightsOff ? "Turn lights on" : "Cinema Lights Off"}
-              className={`p-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                isLightsOff 
-                  ? "bg-amber-500 text-black shadow-lg shadow-amber-500/30" 
-                  : "bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10"
-              }`}
-            >
-              {isLightsOff ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline text-[11px]">{isLightsOff ? "Lights On" : "Lights Off"}</span>
-            </button>
-
-            <button
-              onClick={() => setIsTheater(!isTheater)}
-              title={isTheater ? "Standard View" : "Theater Mode"}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5"
-            >
-              {isTheater ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline text-[11px]">{isTheater ? "Compact" : "Theater"}</span>
-            </button>
-
-            <button
               onClick={() => setReloadKey((prev) => prev + 1)}
               title="Refresh / Reload Stream"
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 text-xs font-bold transition-all"
+              className="min-h-[40px] p-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline text-[11px]">Reload</span>
             </button>
           </div>
         </div>
@@ -352,7 +394,7 @@ export default function OmniStreamPlayer({
               return (
                 <button
                   key={server.id}
-                  onClick={() => setSelectedServer(server.id)}
+                  onClick={() => handleSelectServer(server.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 border ${
                     isActive
                       ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white border-purple-400 shadow-md shadow-purple-600/30"
@@ -374,7 +416,7 @@ export default function OmniStreamPlayer({
         {/* The Main Embedded IFrame Video Player */}
         <div className="relative aspect-video w-full rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl group">
           {/* Pulsing Loading / Buffering Skeleton Overlay */}
-          {(isLoading || isResolvingId) && (
+          {selectedServer !== "native-hls" && (isLoading || isResolvingId) && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-neutral-950/90 backdrop-blur-md text-white">
               <div className="w-12 h-12 rounded-2xl border-2 border-purple-500 border-t-transparent animate-spin mb-4" />
               <p className="text-sm font-black tracking-tight text-white flex items-center gap-2">
@@ -382,28 +424,34 @@ export default function OmniStreamPlayer({
                 Connecting to {currentServerObj.name}...
               </p>
               <p className="text-xs text-neutral-400 mt-1 max-w-sm text-center px-4">
-                Loading high-speed 1080p free stream. If playback doesn&apos;t start in a few seconds, switch server or use Direct Mirror below!
+                Loading high-speed 1080p free stream. If playback doesn&apos;t start in a few seconds, switch server above!
               </p>
             </div>
           )}
 
-          {/* Direct Embedded Video Player Frame */}
-          {targetPlaybackId && (
-            <iframe
-              key={`${currentUrl}-${reloadKey}-${shieldActive}`}
-              src={currentUrl}
-              title={title}
-              className="w-full h-full border-0 absolute inset-0 z-10"
-              sandbox={shieldActive ? "allow-scripts allow-same-origin allow-forms allow-presentation" : undefined}
-              referrerPolicy="no-referrer"
-              allowFullScreen
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-              onLoad={() => setIsLoading(false)}
-            />
+          {/* Native In-Site HLS/MP4 Player OR External Embedded IFrame */}
+          {selectedServer === "native-hls" ? (
+            <div className="w-full h-full absolute inset-0 z-10">
+              <NativeVideoPlayer title={title} />
+            </div>
+          ) : (
+            targetPlaybackId && (
+              <iframe
+                key={streamKey}
+                src={currentUrl}
+                title={title}
+                className="w-full h-full border-0 absolute inset-0 z-10"
+                sandbox={shieldActive ? "allow-scripts allow-same-origin allow-forms allow-presentation" : undefined}
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                onLoad={() => setLoadedStreamKey(streamKey)}
+              />
+            )
           )}
         </div>
 
-        {/* Free Stream Self-Dependent Guarantee Banner with Mirror Link */}
+        {/* In-Site Redirect Shield Status Banner */}
         <div className="mt-3.5 p-3.5 rounded-2xl bg-neutral-900/80 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-neutral-300 shadow-xl">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
@@ -411,23 +459,12 @@ export default function OmniStreamPlayer({
             </div>
             <div>
               <p className="font-bold text-white text-[12px]">
-                Self-Dependent In-Site Streaming Guarantee
+                In-Site Playback &amp; Redirect Shield Active
               </p>
               <p className="text-[10px] text-neutral-400">
-                Playing directly via CineJoy &amp; Flixer cloud clusters. If your browser blocks iframes, switch server above or open direct mirror.
+                Popups and external redirects are blocked so you stay on CineNexus. If a server says &ldquo;Sandbox not allowed&rdquo;, click Shield OFF above (main-tab redirect guard stays active).
               </p>
             </div>
-          </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto text-[11px]">
-            <a
-              href={currentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 font-bold"
-            >
-              <span>Direct Mirror</span>
-              <ExternalLink className="w-3 h-3 text-purple-400" />
-            </a>
           </div>
         </div>
 
@@ -442,22 +479,50 @@ export default function OmniStreamPlayer({
                 </h4>
               </div>
 
-              {/* Next & Previous Episode Quick Controls */}
-              <div className="flex items-center gap-2">
+              {/* Next, Previous & Jump-To Episode Controls */}
+              <div className="flex flex-wrap items-center gap-2">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const parsed = parseInt(jumpInput, 10);
+                    if (!Number.isNaN(parsed)) {
+                      handleSelectEpisode(parsed);
+                      setJumpInput("");
+                    }
+                  }}
+                  className="flex items-center gap-1"
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    max={episodeCount}
+                    value={jumpInput}
+                    onChange={(e) => setJumpInput(e.target.value)}
+                    placeholder={`Ep (1-${episodeCount})`}
+                    className="w-24 px-2 py-1 rounded-lg bg-black/50 border border-white/10 text-xs text-white placeholder-neutral-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white"
+                  >
+                    Go
+                  </button>
+                </form>
+
                 <button
                   disabled={currentEpisode <= 1}
-                  onClick={() => setCurrentEpisode((prev) => Math.max(1, prev - 1))}
+                  onClick={() => handleSelectEpisode(currentEpisode - 1)}
                   className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold text-neutral-300 hover:text-white transition-all flex items-center gap-1 border border-white/10"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Prev Ep</span>
                 </button>
                 <span className="text-xs font-black text-purple-400 px-2 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20">
-                  Episode {currentEpisode}
+                  Ep {currentEpisode} / {episodeCount}
                 </span>
                 <button
                   disabled={currentEpisode >= episodeCount}
-                  onClick={() => setCurrentEpisode((prev) => Math.min(episodeCount, prev + 1))}
+                  onClick={() => handleSelectEpisode(currentEpisode + 1)}
                   className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold text-white transition-all flex items-center gap-1 shadow-md shadow-purple-600/30"
                 >
                   <span>Next Ep</span>
@@ -477,7 +542,7 @@ export default function OmniStreamPlayer({
                     key={s}
                     onClick={() => {
                       setCurrentSeason(s);
-                      setCurrentEpisode(1);
+                      handleSelectEpisode(1);
                     }}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 ${
                       currentSeason === s
@@ -491,14 +556,41 @@ export default function OmniStreamPlayer({
               </div>
             )}
 
+            {/* Episode Range / Page Tabs for 50+ Episode Series (e.g. Bleach, One Piece) */}
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase mr-1">
+                  Range:
+                </span>
+                {Array.from({ length: totalPages }, (_, pageIdx) => {
+                  const start = pageIdx * EPISODES_PER_PAGE + 1;
+                  const end = Math.min((pageIdx + 1) * EPISODES_PER_PAGE, episodeCount);
+                  const isActivePage = safePage === pageIdx;
+                  return (
+                    <button
+                      key={pageIdx}
+                      onClick={() => setEpisodePage(pageIdx)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                        isActivePage
+                          ? "bg-purple-600 text-white border-purple-400"
+                          : "bg-white/5 text-neutral-300 border-white/10 hover:bg-white/10"
+                      }`}
+                    >
+                      {start}–{end}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Episode Grid Quick Click */}
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-12 lg:grid-cols-16 gap-1.5 max-h-48 overflow-y-auto pr-1">
-              {Array.from({ length: episodeCount }, (_, i) => i + 1).map((ep) => {
+            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5 max-h-60 overflow-y-auto pr-1">
+              {Array.from({ length: pageEnd - pageStart + 1 }, (_, i) => pageStart + i).map((ep) => {
                 const isCurrent = ep === currentEpisode;
                 return (
                   <button
                     key={ep}
-                    onClick={() => setCurrentEpisode(ep)}
+                    onClick={() => handleSelectEpisode(ep)}
                     className={`py-2 px-1 rounded-xl text-center text-xs font-bold transition-all border ${
                       isCurrent
                         ? "bg-gradient-to-br from-purple-600 to-pink-600 text-white border-purple-400 shadow-md shadow-purple-600/40 scale-105"
@@ -515,6 +607,5 @@ export default function OmniStreamPlayer({
         )}
 
       </div>
-    </>
   );
 }

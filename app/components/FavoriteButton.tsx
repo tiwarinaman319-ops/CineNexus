@@ -4,7 +4,14 @@ import { useState, useEffect } from "react";
 import { Heart } from "lucide-react";
 import { auth, db } from "../lib/firebase";
 import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+
+type SavedItem = {
+  animeId: string;
+  title: string;
+  image: string;
+  addedAt: string;
+};
 
 type Props = {
   animeId: string;
@@ -13,16 +20,16 @@ type Props = {
 };
 
 export default function FavoriteButton({ animeId, title, image }: Props) {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Sync initial state from Firebase or LocalStorage
   useEffect(() => {
-    const checkSaved = async (currentUser: any) => {
+    const checkSaved = async (currentUser: FirebaseUser | null) => {
       if (currentUser) {
         try {
-          const docRef = doc(db, "users", currentUser.uid, "boards", animeId);
+          const docRef = doc(db, "users", currentUser.uid, "watchlist", animeId);
           const docSnap = await getDoc(docRef);
           setIsSaved(docSnap.exists());
         } catch {
@@ -36,10 +43,10 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
 
     const checkLocal = () => {
       try {
-        const local = localStorage.getItem("anime_favorites");
+        const local = localStorage.getItem("anime_watchlist");
         if (local) {
-          const items = JSON.parse(local);
-          setIsSaved(items.some((i: any) => String(i.animeId) === String(animeId)));
+          const items: SavedItem[] = JSON.parse(local);
+          setIsSaved(items.some((i) => String(i.animeId) === String(animeId)));
         } else {
           setIsSaved(false);
         }
@@ -54,12 +61,12 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
     });
 
     const handleStorageChange = () => checkLocal();
-    window.addEventListener("favorites-updated", handleStorageChange);
+    window.addEventListener("watchlist-updated", handleStorageChange);
     window.addEventListener("storage", handleStorageChange);
 
     return () => {
       unsubscribe();
-      window.removeEventListener("favorites-updated", handleStorageChange);
+      window.removeEventListener("watchlist-updated", handleStorageChange);
       window.removeEventListener("storage", handleStorageChange);
     };
   }, [animeId]);
@@ -69,7 +76,7 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
 
     if (user) {
       try {
-        const docRef = doc(db, "users", user.uid, "boards", animeId);
+        const docRef = doc(db, "users", user.uid, "watchlist", animeId);
         if (isSaved) {
           await deleteDoc(docRef);
           setIsSaved(false);
@@ -91,8 +98,8 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
 
     // Guest / LocalStorage Mode
     try {
-      const local = localStorage.getItem("anime_favorites");
-      let items: any[] = local ? JSON.parse(local) : [];
+      const local = localStorage.getItem("anime_watchlist");
+      let items: SavedItem[] = local ? JSON.parse(local) : [];
       if (isSaved) {
         items = items.filter((i) => String(i.animeId) !== String(animeId));
         setIsSaved(false);
@@ -105,8 +112,8 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
         });
         setIsSaved(true);
       }
-      localStorage.setItem("anime_favorites", JSON.stringify(items));
-      window.dispatchEvent(new Event("favorites-updated"));
+      localStorage.setItem("anime_watchlist", JSON.stringify(items));
+      window.dispatchEvent(new Event("watchlist-updated"));
     } catch (e) {
       console.error("Local storage error:", e);
     } finally {
@@ -118,14 +125,13 @@ export default function FavoriteButton({ animeId, title, image }: Props) {
     <button
       onClick={toggleFavorite}
       disabled={loading}
-      className={`px-6 py-3 rounded-full font-bold flex items-center gap-2 transition-all border ${
-        isSaved
+      className={`px-6 py-3 rounded-full font-bold flex items-center gap-2 transition-all border ${isSaved
           ? "bg-rose-600 text-white border-rose-500 hover:bg-rose-700 shadow-[0_0_20px_rgba(244,63,94,0.3)]"
           : "bg-white/5 text-white border-white/10 hover:bg-white/10"
-      } ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+        } ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
     >
       <Heart className={`w-5 h-5 ${isSaved ? "fill-white" : ""}`} />
-      {isSaved ? "Saved to Board" : "Add to Board"}
+      {isSaved ? "In Watchlist" : "Add to Watchlist"}
     </button>
   );
 }

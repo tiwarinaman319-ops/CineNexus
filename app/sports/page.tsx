@@ -1,80 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-  Trophy,
-  Radio,
-  ExternalLink,
-  Play,
-  RotateCcw,
-  Maximize2,
-  Minimize2,
-  Activity,
-  Tv,
-  ShieldCheck,
-} from "lucide-react";
+import { RotateCcw, ShieldCheck, Trophy, Radio, ExternalLink, Play, Activity, Tv } from "lucide-react";
 
-interface SportsServer {
-  id: string;
-  name: string;
-  quality: string;
-  language: string;
-  url: string;
-}
-
-const SPORTS_SERVERS: SportsServer[] = [
-  {
-    id: "sports-hub",
-    name: "Web2TV Sports Hub",
-    quality: "Multi-Channel",
-    language: "All Sports",
-    url: "https://web2tv.pages.dev/sports",
-  },
-  {
-    id: "h2sd",
-    name: "Sports Server 1 (H2SD)",
-    quality: "SD Live",
-    language: "Hindi",
-    url: "https://web2tv.pages.dev/sportz?id=H2SD",
-  },
-  {
-    id: "e2hd",
-    name: "Sports Server 2 (E2HD)",
-    quality: "HD Live",
-    language: "English",
-    url: "https://web2tv.pages.dev/sportz?id=E2HD",
-  },
-  {
-    id: "e2sd",
-    name: "Sports Server 3 (E2SD)",
-    quality: "SD Live",
-    language: "English",
-    url: "https://web2tv.pages.dev/sportz?id=E2SD",
-  },
-];
-
-const SCORE_CENTERS = [
-  {
-    name: "Cricbuzz Live Scores",
-    description: "Ball-by-ball commentary, live scorecards & match schedule",
-    url: "https://www.cricbuzz.com/cricket-match/live-scores",
-  },
-  {
-    name: "ESPNcricinfo Live",
-    description: "Live stats, pitch reports, wagon wheels & series standings",
-    url: "https://www.espncricinfo.com/live-cricket-score",
-  },
-  {
-    name: "JioHotstar Sports",
-    description: "Official sports portal for cricket, football & kabaddi",
-    url: "https://www.hotstar.com/in/sports/cricket",
-  },
-];
+import { SPORTS_SERVERS, SCORE_CENTERS } from "../lib/agents";
+import LiveCricketScores from "../components/LiveCricketScores";
 
 export default function SportsPage() {
   const [selectedServer, setSelectedServer] = useState<string>(SPORTS_SERVERS[1].id);
   const [reloadKey, setReloadKey] = useState<number>(0);
-  const [isTheater, setIsTheater] = useState<boolean>(false);
   const [shieldActive, setShieldActive] = useState<boolean>(true);
 
   // Warn before any external iframe script tries to redirect the main tab away
@@ -109,11 +43,7 @@ export default function SportsPage() {
         </div>
 
         {/* In-Page Sports Player */}
-        <section
-          className={`mb-10 p-4 sm:p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 shadow-2xl ${
-            isTheater ? "w-full" : ""
-          }`}
-        >
+        <section className="mb-10 p-4 sm:p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 shadow-2xl">
           {/* Top Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -144,14 +74,6 @@ export default function SportsPage() {
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>{shieldActive ? "Popup Shield: ON" : "Popup Shield: OFF"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsTheater((prev) => !prev)}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-neutral-200 flex items-center gap-1.5 transition-colors"
-              >
-                {isTheater ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{isTheater ? "Compact" : "Theater"}</span>
               </button>
               <button
                 type="button"
@@ -216,6 +138,9 @@ export default function SportsPage() {
             />
           </div>
         </section>
+
+        {/* In-Site Live Cricket Scoreboard */}
+        <LiveCricketScores />
 
         {/* Quick Server Grid */}
         <section className="mb-10">

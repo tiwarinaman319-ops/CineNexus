@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { 
   SlidersHorizontal, 
   Zap, 
@@ -12,17 +12,12 @@ import {
   Crown, 
   ShieldAlert, 
   Users, 
-  Sparkles, 
   RotateCcw, 
-  CheckCircle2, 
-  Tv, 
-  Film, 
-  Globe, 
   Play, 
   Star, 
   Loader2, 
-  ChevronRight,
-  TrendingUp
+  TrendingUp,
+  type LucideIcon
 } from "lucide-react";
 import Link from "next/link";
 
@@ -53,7 +48,7 @@ interface MatchResult {
 interface PresetPersona {
   name: string;
   tagline: string;
-  icon: any;
+  icon: LucideIcon;
   color: string;
   values: {
     pacing: number;
@@ -152,7 +147,9 @@ export default function MatchmakerPage() {
   }, [pacing, action, romance, tone, intellect, chosenOne, antiHero, foundFamily, categoryFilter]);
 
   useEffect(() => {
-    fetchMatches();
+    Promise.resolve().then(() => {
+      void fetchMatches();
+    });
   }, [fetchMatches]);
 
   const applyPreset = (preset: PresetPersona) => {

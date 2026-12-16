@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -20,13 +20,17 @@ export const isFirebaseConfigured = Boolean(
 
 if (!isFirebaseConfigured && typeof window !== "undefined") {
   console.warn(
-    "Firebase environment variables are incomplete. Auth and cloud sync will fall back to local storage."
+    "Firebase environment variables are incomplete. Check .env.local or Vercel environment variables."
   );
 }
 
-// Initialize Firebase
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Initialize services
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+if (typeof window !== "undefined") {
+  setPersistence(auth, browserLocalPersistence).catch((err) => {
+    console.warn("Failed to set Firebase auth persistence:", err);
+  });
+}

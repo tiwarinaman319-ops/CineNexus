@@ -29,6 +29,10 @@ interface TVMazeSearchItem {
         person?: { name?: string; image?: { medium?: string } };
         character?: { name?: string };
       }>;
+      episodes?: Array<{
+        season?: number;
+        number?: number;
+      }>;
     };
   };
 }
@@ -109,6 +113,15 @@ function mapTVMazeToGlobal(show: TVMazeSearchItem["show"]): GlobalMediaItem {
       image: c.person?.image?.medium,
     })) || [];
 
+  const episodesList = show._embedded?.episodes || [];
+  const episodesPerSeason: Record<number, number> = {};
+  let maxSeason = 1;
+  for (const ep of episodesList) {
+    const s = ep.season || 1;
+    if (s > maxSeason) maxSeason = s;
+    episodesPerSeason[s] = (episodesPerSeason[s] || 0) + 1;
+  }
+
   return {
     id: `tvmaze-${show.id}`,
     title: show.name,
@@ -128,6 +141,9 @@ function mapTVMazeToGlobal(show: TVMazeSearchItem["show"]): GlobalMediaItem {
     originCountry: countryCode,
     language: show.language || "English",
     cast,
+    seasonsCount: maxSeason,
+    episodesCount: episodesPerSeason[1] || episodesList.length || 12,
+    episodesPerSeason: Object.keys(episodesPerSeason).length > 0 ? episodesPerSeason : undefined,
   };
 }
 
@@ -292,7 +308,7 @@ export async function getLiveMediaById(id: string): Promise<GlobalMediaItem | nu
     const showId = cleanId.replace("tvmaze-", "");
     try {
       const res = await fetch(
-        `https://api.tvmaze.com/shows/${encodeURIComponent(showId)}?embed=cast`,
+        `https://api.tvmaze.com/shows/${encodeURIComponent(showId)}?embed[]=cast&embed[]=episodes`,
         { signal: AbortSignal.timeout(4000), next: { revalidate: 3600 } }
       );
       if (res.ok) {
@@ -338,4 +354,168 @@ export async function searchLiveMoviesAndSeries(query: string): Promise<InstantS
     overview: item.overview.slice(0, 140),
     href: `/media/${item.id}`,
   }));
+}
+
+const posterCache = new Map<string, string>();
+
+/**
+ * Resolves a real poster/thumbnail URL for any movie, TV series, anime, or cartoon
+ * using TVMaze, Apple iTunes, AniList, and Wikipedia (zero API keys required).
+ */
+export async function resolvePosterForTitle(
+  title: string,
+  mediaType: "movie" | "tv" | "anime" = "movie"
+): Promise<string | null> {
+  const clean = title.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+  if (clean.length < 2) return null;
+
+  const cacheKey = `${mediaType}:${clean.toLowerCase()}`;
+  const cached = posterCache.get(cacheKey);
+  if (cached) return cached;
+
+  const remember = (url: string) => {
+    if (posterCache.size >= 500) {
+      const first = posterCache.keys().next().value;
+      if (first) posterCache.delete(first);
+    }
+    posterCache.set(cacheKey, url);
+    return url;
+  };
+
+  // 1. Try TVMaze for TV series
+  if (mediaType === "tv") {
+    try {
+      const res = await fetch(
+        `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(clean)}`,
+        { signal: AbortSignal.timeout(3000), next: { revalidate: 86400 } }
+      );
+      if (res.ok) {
+        const show = await res.json();
+        const img = show?.image?.original || show?.image?.medium;
+        if (img) return remember(img);
+      }
+    } catch {
+      // continue to next source
+    }
+  }
+
+  // 2. Try iTunes Search (Movies + TV Seasons across US & IN)
+  const itunesEntity = mediaType === "tv" ? "tvSeason" : "movie";
+  const itunesMedia = mediaType === "tv" ? "tvShow" : "movie";
+  for (const country of ["US", "IN"]) {
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(clean)}&media=${itunesMedia}&entity=${itunesEntity}&country=${country}&limit=1`,
+        { signal: AbortSignal.timeout(3000), next: { revalidate: 86400 } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const art = data?.results?.[0]?.artworkUrl100 as string | undefined;
+        if (art) return remember(art.replace("100x100bb", "600x600bb"));
+      }
+    } catch {
+      // continue
+    }
+  }
+
+  // 3. Try AniList GraphQL for anime / cartoons / donghua
+  try {
+    const aniQuery = `
+      query ($search: String) {
+        Media(search: $search, type: ANIME, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+          coverImage { extraLarge large }
+        }
+      }
+    `;
+    const aniRes = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: aniQuery, variables: { search: clean } }),
+      signal: AbortSignal.timeout(3000),
+      next: { revalidate: 86400 },
+    });
+    if (aniRes.ok) {
+      const aniData = await aniRes.json();
+      const cover =
+        aniData?.data?.Media?.coverImage?.extraLarge ||
+        aniData?.data?.Media?.coverImage?.large;
+      if (cover) return remember(cover);
+    }
+  } catch {
+    // continue
+  }
+
+  // 4. Universal Wikipedia fallback (try type-specific query first, then exact title)
+  for (const wikiQuery of [
+    mediaType === "tv" ? `${clean} TV series` : `${clean} film`,
+    clean,
+  ]) {
+    const wiki = await fetchWikipediaSummary(wikiQuery);
+    if (wiki?.posterImage && !wiki.posterImage.includes("images.unsplash.com")) {
+      return remember(wiki.posterImage);
+    }
+  }
+
+  return null;
+}
+
+interface ITunesRssEntry {
+  id?: { attributes?: { "im:id"?: string } };
+  "im:name"?: { label?: string };
+  "im:image"?: Array<{ label?: string }>;
+  summary?: { label?: string };
+  "im:releaseDate"?: { label?: string };
+  category?: { attributes?: { label?: string } };
+}
+
+/**
+ * Fetches today's live Top Movies from Apple iTunes RSS (zero API key, auto-updates daily).
+ */
+export async function getLiveTopMovies(country: "us" | "in" = "us"): Promise<GlobalMediaItem[]> {
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/${country}/rss/topmovies/limit=10/json`,
+      { signal: AbortSignal.timeout(3000), next: { revalidate: 1800 } }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const entries = (data?.feed?.entry || []) as ITunesRssEntry[];
+
+    return entries
+      .map((entry): GlobalMediaItem | null => {
+        const trackId = entry.id?.attributes?.["im:id"];
+        const title = entry["im:name"]?.label;
+        const imgs = entry["im:image"] || [];
+        const rawImg = imgs[imgs.length - 1]?.label || "";
+        const poster = rawImg.replace(/\d+x\d+bb/, "600x600bb");
+        if (!trackId || !title || !poster) return null;
+
+        const year = entry["im:releaseDate"]?.label?.slice(0, 4) || new Date().getFullYear();
+        const genre = entry.category?.attributes?.label || "Cinema";
+        const isIn = country === "in";
+
+        return {
+          id: `itunes-${trackId}`,
+          title,
+          mediaType: "movie",
+          category: isIn ? "indian" : "american",
+          countryName: isIn ? "India" : "USA / Global",
+          countryFlag: isIn ? "🇮🇳" : "🇺🇸",
+          overview: entry.summary?.label || `Trending ${genre} release.`,
+          releaseYear: year,
+          rating: 8.2,
+          posterImage: poster,
+          backdropImage: poster,
+          genres: [genre, "Trending"],
+          tropes: ["Live Charting Release"],
+          pacing: "Moderate",
+          tone: "Epic & Grand",
+          originCountry: isIn ? "IN" : "US",
+          language: isIn ? "Hindi / Regional" : "English",
+        };
+      })
+      .filter((item): item is GlobalMediaItem => item !== null);
+  } catch {
+    return [];
+  }
 }

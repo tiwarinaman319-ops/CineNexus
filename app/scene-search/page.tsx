@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -13,15 +13,13 @@ import {
   ExternalLink, 
   ChevronRight,
   SlidersHorizontal,
-  Info,
   CheckCircle2,
   Tag,
   Video,
   X,
   Bot,
   Zap,
-  Crosshair,
-  Maximize2
+  Crosshair
 } from "lucide-react";
 import Link from "next/link";
 import VideoPlayer from "../components/VideoPlayer";
@@ -86,16 +84,9 @@ function SceneSearchContent() {
 
   // Active timestamp player modal
   const [activePlayerScene, setActivePlayerScene] = useState<SceneResult | null>(null);
+  const initialSearchTriggered = useRef(false);
 
-  useEffect(() => {
-    const qParam = searchParams.get("q");
-    if (qParam && !searched) {
-      setQuery(qParam);
-      executeSearch({ query: qParam });
-    }
-  }, [searchParams]);
-
-  const executeSearch = async (payload: {
+  const executeSearch = useCallback(async (payload: {
     query?: string;
     characterVisuals?: string;
     sceneAction?: string;
@@ -141,7 +132,18 @@ function SceneSearchContent() {
     } finally {
       setSearching(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const qParam = searchParams.get("q");
+    if (qParam && !initialSearchTriggered.current) {
+      initialSearchTriggered.current = true;
+      Promise.resolve().then(() => {
+        setQuery(qParam);
+        void executeSearch({ query: qParam });
+      });
+    }
+  }, [searchParams, executeSearch]);
 
   const handleQuickSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -580,14 +582,6 @@ function SceneSearchContent() {
                   <span className="text-neutral-300 font-medium">
                     Vector Routing Status: <strong className="text-white">Timestamp {activePlayerScene.timestamp} Engaged</strong>
                   </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/immersion-player?mediaId=${activePlayerScene.id}&title=${encodeURIComponent(activePlayerScene.title)}`}
-                    className="px-3.5 py-1.5 rounded-xl bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-600/30 font-bold transition-all"
-                  >
-                    Open in Language Immersion Player →
-                  </Link>
                 </div>
               </div>
             </motion.div>

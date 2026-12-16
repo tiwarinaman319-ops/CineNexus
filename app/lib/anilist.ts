@@ -96,6 +96,9 @@ export async function getAnimeDetails(id: string) {
           site
         }
         episodes
+        nextAiringEpisode {
+          episode
+        }
         genres
         averageScore
         externalLinks {
@@ -429,9 +432,43 @@ export async function searchAnime(keyword: string) {
     const characters = charData?.data?.Page?.characters || [];
     
     // Flatten and deduplicate anime associated with matching characters
-    const charMediaMap = new Map();
-    characters.forEach((c: any) => {
-      c.media?.nodes?.forEach((m: any) => {
+    interface AniListCharMediaNode {
+      id: number;
+      title?: {
+        english?: string | null;
+        romaji?: string | null;
+      };
+      coverImage?: {
+        extraLarge?: string | null;
+        large?: string | null;
+      };
+      bannerImage?: string | null;
+      genres?: string[];
+      averageScore?: number | null;
+      episodes?: number | null;
+      startDate?: {
+        year?: number | null;
+      };
+      characters?: {
+        edges?: Array<{
+          node: {
+            id: number;
+            name: { full: string };
+            image: { medium: string };
+          };
+        }>;
+      };
+    }
+
+    interface AniListCharNode {
+      media?: {
+        nodes?: AniListCharMediaNode[];
+      };
+    }
+
+    const charMediaMap = new Map<number, AniListCharMediaNode>();
+    (characters as AniListCharNode[]).forEach((c) => {
+      c.media?.nodes?.forEach((m) => {
         if (!charMediaMap.has(m.id)) {
           charMediaMap.set(m.id, m);
         }
@@ -613,7 +650,7 @@ export async function getAiringToday() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables: { start: startOfDay, end: endOfDay } }),
-      next: { revalidate: 3600 }
+      next: { revalidate: 900 }
     });
 
     const data = await response.json();

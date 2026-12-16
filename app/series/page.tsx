@@ -1,19 +1,12 @@
 import Link from "next/link";
-import { 
-  getTrendingGlobal,
-  GlobalMediaItem,
-  getStreamingProvidersForMedia
-} from "../lib/tmdb";
+import MediaPoster from "../components/MediaPoster";
+import { getTrendingGlobal } from "../lib/tmdb";
 import { 
   Tv, 
-  Sparkles, 
   PlayCircle, 
   Globe, 
   Star, 
-  GitFork,
-  Search,
-  Layers,
-  Flame
+  Search
 } from "lucide-react";
 
 export const metadata = {
@@ -84,14 +77,6 @@ export default async function SeriesPage({
             {/* Quick Action Buttons */}
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/lore-graph"
-                className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-xs flex items-center gap-2 transition-all shadow-[0_0_20px_rgba(6,182,212,0.3)]"
-              >
-                <GitFork className="w-4 h-4" />
-                Spoiler-Safe Lore Graph (Character Timelines)
-              </Link>
-
-              <Link
                 href={`/series?region=${currentRegion}&free=${onlyFree ? "false" : "true"}`}
                 className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all ${
                   onlyFree
@@ -142,22 +127,20 @@ export default async function SeriesPage({
 
         {/* Series Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
-          {series.map((item) => {
-            const providers = getStreamingProvidersForMedia(item);
-            const hasFree = providers.free.length > 0;
+          {series.map((item, idx) => {
             return (
               <div
-                key={item.id}
+                key={`${item.id}-${idx}`}
                 className="group relative flex flex-col bg-neutral-950 rounded-2xl overflow-hidden border border-white/10 hover:border-cyan-500/50 transition-all duration-300 hover:shadow-[0_0_25px_rgba(6,182,212,0.2)]"
               >
                 {/* Poster */}
                 <div className="relative aspect-[2/3] overflow-hidden bg-neutral-900">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <MediaPoster
                     src={item.posterImage}
                     alt={item.title}
+                    title={item.title}
+                    mediaType="tv"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
 
@@ -214,13 +197,7 @@ export default async function SeriesPage({
                   </div>
 
                   {/* Reference & Stream Quick Anchors */}
-                  <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px]">
-                    <Link
-                      href={`/lore-graph`}
-                      className="text-neutral-400 hover:text-cyan-400 font-semibold flex items-center gap-1"
-                    >
-                      <GitFork className="w-2.5 h-2.5" /> Lore
-                    </Link>
+                  <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-end text-[10px]">
                     <Link
                       href={`/media/${item.id}`}
                       className="text-cyan-400 font-bold group-hover:translate-x-0.5 transition-transform"

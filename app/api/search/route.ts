@@ -1,15 +1,22 @@
 import { NextResponse } from "next/server";
 import { runMovieSearchAgent } from "@/app/lib/agents";
+import { withCoalescedCache } from "@/app/lib/requestCache";
 export type { InstantSearchResult } from "@/app/lib/agents";
 
-export const dynamic = "force-dynamic";
+const SEARCH_CACHE_TTL_MS = 120_000;
+const SEARCH_CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+};
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawQuery = searchParams.get("q")?.trim() || "";
 
   if (!rawQuery) {
-    return NextResponse.json({ results: [] });
+    return NextResponse.json(
+      { results: [] },
+      { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } }
+    );
   }
 
   if (rawQuery.length > 120) {
@@ -20,8 +27,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await runMovieSearchAgent(rawQuery, 8);
-    return NextResponse.json(data);
+    const cacheKey = `search:${rawQuery.toLowerCase()}`;
+    const data = await withCoalescedCache(cacheKey, SEARCH_CACHE_TTL_MS, () =>
+      runMovieSearchAgent(rawQuery, 8)
+    );
+    return NextResponse.json(data, { headers: SEARCH_CACHE_HEADERS });
   } catch (error) {
     console.error("Instant search API error:", error);
     return NextResponse.json({ query: rawQuery, total: 0, results: [] }, { status: 500 });

@@ -1,25 +1,30 @@
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 import Link from "next/link";
 import { 
   getAnimeByCategory, 
   getNostalgicCartoons, 
-  getAiringToday,
-  getTrendingAnime 
+  getAiringToday
 } from "../lib/anilist";
 import { 
-  Flame, 
   Sparkles, 
   PlayCircle, 
   Calendar, 
   Tv, 
-  Globe, 
-  Compass, 
-  Layers, 
-  Zap,
-  Bookmark,
-  Heart
+  Zap
 } from "lucide-react";
 import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
+
+interface AnimeCardItem {
+  id: number;
+  title?: {
+    english?: string | null;
+    romaji?: string | null;
+  };
+  coverImage?: {
+    extraLarge?: string | null;
+    large?: string | null;
+  };
+}
 
 
 
@@ -38,13 +43,13 @@ export default async function AnimeHubPage() {
     indianAnim,
     airing
   ] = await Promise.all([
-    getAnimeByCategory("TRENDING_DESC", "JP"),
-    getAnimeByCategory("POPULARITY_DESC", "JP"),
-    getNostalgicCartoons(),
-    getAnimeByCategory("POPULARITY_DESC", "CN"),
-    getAnimeByCategory("POPULARITY_DESC", "KR"),
-    getAnimeByCategory("POPULARITY_DESC", "IN"),
-    getAiringToday()
+    getAnimeByCategory("TRENDING_DESC", "JP").catch(() => []),
+    getAnimeByCategory("POPULARITY_DESC", "JP").catch(() => []),
+    getNostalgicCartoons().catch(() => []),
+    getAnimeByCategory("POPULARITY_DESC", "CN").catch(() => []),
+    getAnimeByCategory("POPULARITY_DESC", "KR").catch(() => []),
+    getAnimeByCategory("POPULARITY_DESC", "IN").catch(() => []),
+    getAiringToday().catch(() => [])
   ]);
 
   const categories = [
@@ -174,7 +179,7 @@ export default async function AnimeHubPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                {section.data.map((item: any) => {
+                {section.data.map((item: AnimeCardItem) => {
                   const title = item.title?.english || item.title?.romaji || "Anime Title";
                   const cover = item.coverImage?.extraLarge || item.coverImage?.large;
                   return (
@@ -186,7 +191,7 @@ export default async function AnimeHubPage() {
                       <div className="relative aspect-[2/3] overflow-hidden bg-neutral-900">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img 
-                          src={cover} 
+                          src={cover || undefined} 
                           alt={title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                           loading="lazy"

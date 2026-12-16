@@ -1,4 +1,48 @@
 import { NextResponse } from 'next/server';
+import { withCoalescedCache } from '@/app/lib/requestCache';
+
+const SCENE_ENGINE_CACHE_TTL_MS = 600_000;
+
+interface AniListMediaItem {
+  id: number;
+  title: {
+    english?: string | null;
+    romaji: string;
+  };
+  coverImage: {
+    extraLarge?: string | null;
+    large?: string | null;
+  };
+  bannerImage?: string | null;
+  episodes?: number | null;
+  genres?: string[];
+}
+
+interface DynamicSceneResult {
+  id: string;
+  animeId: number;
+  title: string;
+  romajiTitle: string;
+  coverImage: string | null | undefined;
+  bannerImage?: string | null;
+  characterName: string;
+  characterImage?: string | null;
+  sceneTitle: string;
+  arcOrMoment: string;
+  episode: number;
+  totalEpisodes: number;
+  timestamp: string;
+  confidence: string;
+  matchedClues: string[];
+  contextTranscript: string;
+  youtubeSearchQuery: string;
+  genres: string[];
+  streamLinks: {
+    hianime: string;
+    crunchyroll: string;
+    youtube: string;
+  };
+}
 
 interface SceneKnowledgeItem {
   id: string;
@@ -934,6 +978,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No search description provided" }, { status: 400 });
     }
 
+    const cacheKey = `scene-engine:${query.toLowerCase()}|${characterVisuals.toLowerCase()}|${sceneAction.toLowerCase()}|${quote.toLowerCase()}|${genre.toLowerCase()}`;
+    const payload = await withCoalescedCache(cacheKey, SCENE_ENGINE_CACHE_TTL_MS, async () => {
+
     // Step 1: Score against curated Scene Knowledge Base
     const scored = SCENE_KNOWLEDGE_BASE.map(item => {
       let totalScore = 0;
@@ -1032,11 +1079,11 @@ export async function POST(req: Request) {
         }
       }));
 
-      return NextResponse.json({
+      return {
         success: true,
         source: "semantic-knowledge-engine",
         results: enrichedResults
-      });
+      };
     }
 
     // Step 2: Fallback to Dynamic AniList Character & Media Discovery
@@ -1067,7 +1114,7 @@ export async function POST(req: Request) {
     const words = combinedQuery.split(/\s+/).filter(w => w.length > 2);
     const searchCandidate = words.slice(0, 3).join(" ");
 
-    let dynamicResults: any[] = [];
+    let dynamicResults: DynamicSceneResult[] = [];
     try {
       const charRes = await fetch("https://graphql.anilist.co", {
         method: "POST",
@@ -1141,7 +1188,7 @@ export async function POST(req: Request) {
         const mediaData = await mediaRes.json();
         const mediaList = mediaData?.data?.Page?.media || [];
 
-        dynamicResults = mediaList.map((media: any) => {
+        dynamicResults = mediaList.map((media: AniListMediaItem) => {
           const animeTitle = media.title.english || media.title.romaji;
           return {
             id: `media-${media.id}`,
@@ -1173,11 +1220,14 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({
+    return {
       success: true,
       source: "dynamic-fallback-engine",
       results: dynamicResults
+    };
     });
+
+    return NextResponse.json(payload);
 
   } catch (error: unknown) {
     console.error("Scene engine error:", error);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { 
@@ -9,20 +9,12 @@ import {
   Star, 
   ChevronRight, 
   ChevronLeft, 
-  Plus, 
   Tv, 
-  Film, 
   Info, 
-  Flame, 
-  Radio, 
-  ShieldCheck,
-  Calendar,
-  Layers,
-  Compass
+  ShieldCheck
 } from "lucide-react";
 import LiveSearch from "./LiveSearch";
-import { auth } from "../lib/firebase";
-import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+import MediaPoster from "./MediaPoster";
 
 interface FeaturedHeroItem {
   id: string | number;
@@ -47,7 +39,7 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
     title: "Solo Leveling",
     tagline: "Arise. The Shadow Monarch Awakens.",
     overview: "In a world where hunters battle deadly monsters, Sung Jinwoo, ridiculed as the weakest hunter of all mankind, awakens a secretive quest log that only he can see.",
-    backdropImage: "https://images.alphacoders.com/134/1346067.png",
+    backdropImage: "",
     posterImage: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx153518-7F0ODHjOzFSp.jpg",
     href: "/anime/153518",
     type: "anime",
@@ -79,7 +71,7 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
     title: "Demon Slayer: Hashira Training",
     tagline: "Prepare For The Final Battle.",
     overview: "Tanjiro visits the Stone Hashira, Himejima, who intends to prepare him for the coming battles. The training to become a Hashira is intense and demanding.",
-    backdropImage: "https://images8.alphacoders.com/135/1350619.jpeg",
+    backdropImage: "",
     posterImage: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx166240-6R345GZsm6eS.jpg",
     href: "/anime/166240",
     type: "anime",
@@ -95,7 +87,7 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
     title: "Dark",
     tagline: "The Question Is Not Where, But When.",
     overview: "A missing child sets four families on a frantic hunt for answers as they unearth a mind-bending mystery that spans three generations in the eerie town of Winden.",
-    backdropImage: "https://image.tmdb.org/t/p/w1280/3lBDg3i6nn5R2NKICJknXxI78vP.jpg",
+    backdropImage: "",
     posterImage: "https://image.tmdb.org/t/p/w780/apbrbWs8M9lyOpJYU5WXrpFbk1Z.jpg",
     href: "/media/de-dark",
     type: "tv",
@@ -111,7 +103,7 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
     title: "RRR: Rise Roar Revolt",
     tagline: "Fire and Water Clash in British India.",
     overview: "A fearless revolutionary and an officer in the British force, who once shared a deep friendship, decide to join forces to wage an epic war against British tyranny.",
-    backdropImage: "https://image.tmdb.org/t/p/w1280/7eT0bHhE1R3b0X9u7D9rZ1h6x4z.jpg",
+    backdropImage: "",
     posterImage: "https://image.tmdb.org/t/p/w780/nEufeZlyAOLqO2brrs0yeMu1Q2P.jpg",
     href: "/media/in-rrr",
     type: "movie",
@@ -143,14 +135,6 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
 export default function Hero() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubscribe();
-  }, []);
 
   // Auto-advance slides every 6.5 seconds unless paused
   useEffect(() => {
@@ -175,7 +159,7 @@ export default function Hero() {
 
   return (
     <div 
-      className="relative w-full min-h-[92vh] flex flex-col justify-between overflow-hidden pt-4 pb-12 select-none"
+      className="relative w-full min-h-[85vh] sm:min-h-[92vh] flex flex-col justify-between overflow-x-clip pt-4 pb-10 sm:pb-12 select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -185,23 +169,25 @@ export default function Hero() {
           <motion.div
             key={currentItem.id}
             initial={{ opacity: 0, scale: 1.05 }}
-            animate={{ opacity: 0.42, scale: 1 }}
+            animate={{ opacity: 0.65, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.9, ease: "easeOut" }}
             className="absolute inset-0 w-full h-full"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={currentItem.backdropImage}
+            <MediaPoster
+              key={currentItem.id}
+              src={currentItem.backdropImage || currentItem.posterImage}
               alt={currentItem.title}
-              className="w-full h-full object-cover filter brightness-95"
+              title={currentItem.title}
+              mediaType={currentItem.type}
+              className="w-full h-full object-cover object-center filter brightness-105"
             />
           </motion.div>
         </AnimatePresence>
 
         {/* Cinematic Multi-Angle Lighting & Gradient Vignettes */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050608] via-[#050608]/75 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050608] via-[#050608]/85 to-transparent sm:w-3/4" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050608] via-[#050608]/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#050608] via-[#050608]/60 to-transparent sm:w-3/4" />
         <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#050608] to-transparent opacity-80" />
         
         {/* Soft Ambient Color Glow */}
@@ -210,13 +196,13 @@ export default function Hero() {
       </div>
 
       {/* Top Banner Tag */}
-      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pt-4 md:pt-6 flex items-center justify-between">
-        <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-xl text-xs font-semibold text-neutral-200 shadow-lg">
-          <span className="flex h-2 w-2 relative">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full pt-3 md:pt-6 flex items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-xl text-xs font-semibold text-neutral-200 shadow-lg max-w-full">
+          <span className="flex h-2 w-2 relative shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span className="text-[11px] uppercase tracking-wider font-bold">
+          <span className="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold">
             Flixer &amp; CineJoy OmniStream Active
           </span>
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-200 border border-purple-500/50 font-black">
@@ -233,8 +219,8 @@ export default function Hero() {
       </div>
 
       {/* Main Hero Showcase Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full my-auto py-8">
-        <div className="max-w-3xl">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full my-auto py-6 sm:py-8 flex items-center justify-between gap-10">
+        <div className="max-w-3xl flex-1">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentItem.id}
@@ -264,7 +250,7 @@ export default function Hero() {
               </div>
 
               {/* Huge Cinematic Title */}
-              <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-white tracking-tight leading-[1] mb-3 drop-shadow-[0_4px_25px_rgba(0,0,0,0.8)]">
+              <h1 className="text-3xl sm:text-6xl md:text-7xl font-black text-white tracking-tight leading-[1.05] sm:leading-[1] mb-3 break-words drop-shadow-[0_4px_25px_rgba(0,0,0,0.8)]">
                 {currentItem.title}
               </h1>
 
@@ -291,10 +277,10 @@ export default function Hero() {
               </div>
 
               {/* Flixer-Style Action Buttons */}
-              <div className="flex flex-wrap items-center gap-3.5">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
                 <Link
                   href={currentItem.href}
-                  className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white font-black text-sm md:text-base flex items-center gap-2.5 transition-all shadow-[0_0_35px_rgba(236,72,153,0.5)] hover:scale-105 active:scale-95"
+                  className="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white font-black text-sm md:text-base flex items-center gap-2.5 transition-all shadow-[0_0_35px_rgba(236,72,153,0.5)] hover:scale-105 active:scale-95"
                 >
                   <Play className="w-5 h-5 fill-white" />
                   <span>Watch Now Free</span>
@@ -302,7 +288,7 @@ export default function Hero() {
 
                 <Link
                   href={currentItem.href}
-                  className="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm md:text-base flex items-center gap-2 transition-all backdrop-blur-md hover:border-white/30"
+                  className="px-4 sm:px-5 py-3 sm:py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm md:text-base flex items-center gap-2 transition-all backdrop-blur-md hover:border-white/30"
                 >
                   <Info className="w-4 h-4 text-neutral-300" />
                   <span>Overview &amp; Servers</span>
@@ -310,7 +296,7 @@ export default function Hero() {
 
                 <Link
                   href="/free"
-                  className="px-5 py-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center gap-2 transition-all"
+                  className="px-4 sm:px-5 py-3 sm:py-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center gap-2 transition-all"
                 >
                   <Tv className="w-4 h-4 text-emerald-400" />
                   <span className="hidden sm:inline">100% Free Hub</span>
@@ -320,10 +306,35 @@ export default function Hero() {
             </motion.div>
           </AnimatePresence>
         </div>
+
+        {/* Desktop & Smart TV Floating Poster Card */}
+        <Link
+          href={currentItem.href}
+          aria-label={`Watch ${currentItem.title}`}
+          className="hidden lg:block w-56 xl:w-64 shrink-0 aspect-[2/3] rounded-3xl overflow-hidden border border-white/15 bg-neutral-900 shadow-[0_25px_70px_rgba(0,0,0,0.85)] hover:border-purple-400/60 hover:scale-[1.03] transition-all duration-500 relative group"
+        >
+          <MediaPoster
+            key={`card-${currentItem.id}`}
+            src={currentItem.posterImage || currentItem.backdropImage}
+            alt={currentItem.title}
+            title={currentItem.title}
+            mediaType={currentItem.type}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] font-bold text-white">
+            <span className="px-2 py-0.5 rounded-md bg-purple-600/90 backdrop-blur-md">
+              {currentItem.quality}
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-amber-300">
+              ★ {currentItem.rating}
+            </span>
+          </div>
+        </Link>
       </div>
 
       {/* Flixer-Style Live Search & Slide Switcher Footer Section */}
-      <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pt-4">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full pt-4">
         
         {/* Instant Live Search Bar right inside the Hero */}
         <div className="mb-8">
@@ -378,13 +389,13 @@ export default function Hero() {
                 Zero Ads Player • Multi-Cluster Mirror Network
               </p>
               <p className="text-[10px] text-neutral-500">
-                Direct in-site playback powered by CineJoy, Flixer, VidSrc &amp; EmbedSU
+                Direct in-site playback powered by CineJoy, Flixer &amp; VidFast Pro
               </p>
             </div>
           </div>
 
           {/* Right: Slide Selector Thumbnails with Prev/Next Controls */}
-          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 scrollbar-hide">
+          <div className="flex items-center justify-center sm:justify-end gap-2 overflow-x-auto w-full sm:w-auto max-w-full pb-1 scrollbar-hide">
             <button
               onClick={handlePrev}
               className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 transition-colors shrink-0"
@@ -400,6 +411,7 @@ export default function Hero() {
                   <button
                     key={item.id}
                     onClick={() => setCurrentIndex(idx)}
+                    aria-label={`Select slide: ${item.title}`}
                     className={`relative rounded-xl overflow-hidden transition-all duration-300 shrink-0 text-left border ${
                       isActive
                         ? "w-28 sm:w-36 h-12 border-purple-500 ring-2 ring-purple-500/50 shadow-lg shadow-purple-500/30 scale-105"

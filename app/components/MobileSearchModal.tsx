@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import LiveSearch from "./LiveSearch";
-import { X, Sparkles, TrendingUp, Compass, Film, Tv } from "lucide-react";
+import { X, Sparkles, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 interface MobileSearchModalProps {

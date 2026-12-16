@@ -1,10 +1,19 @@
 @import "tailwindcss";
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(139, 92, 246, 0.1), transparent 70%);
+  background-attachment: fixed;
 }
 
 /* Mobile touch responsiveness & Smart TV D-pad scroll-into-view margins */

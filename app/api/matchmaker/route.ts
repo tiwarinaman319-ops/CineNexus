@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { runRecommendationAgent } from "@/app/lib/agents";
+import { withCoalescedCache } from "@/app/lib/requestCache";
 export type { GlobalMatchMedia } from "@/app/lib/agents";
+
+const MATCHMAKER_CACHE_TTL_MS = 300_000;
 
 const clampScore = (val: unknown, fallback = 50): number => {
   const num = typeof val === "number" ? val : Number(val);
@@ -26,7 +29,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
     }
 
-    const { totalCandidates, results } = runRecommendationAgent({
+    const params = {
       pacing: clampScore(body.pacing, 50),
       action: clampScore(body.action, 50),
       romance: clampScore(body.romance, 0),
@@ -40,7 +43,14 @@ export async function POST(req: Request) {
           ? body.categoryFilter
           : "all",
       searchKeyword: typeof body.searchKeyword === "string" ? body.searchKeyword.slice(0, 120) : "",
-    });
+    };
+
+    const cacheKey = `matchmaker:${params.categoryFilter}:${params.pacing}:${params.action}:${params.romance}:${params.tone}:${params.intellect}:${params.chosenOne}:${params.antiHero}:${params.foundFamily}:${params.searchKeyword.toLowerCase()}`;
+    const { totalCandidates, results } = await withCoalescedCache(
+      cacheKey,
+      MATCHMAKER_CACHE_TTL_MS,
+      async () => runRecommendationAgent(params)
+    );
 
     return NextResponse.json({
       success: true,

@@ -37,8 +37,8 @@ export default function AnimeGrid({ animeList = [] }: AnimeProps) {
   if (!animeList || animeList.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 pb-20 mx-auto relative z-10 w-full">
-      {animeList.map((anime) => {
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-4 sm:gap-5 pb-20 mx-auto relative z-10 w-full">
+      {animeList.map((anime, idx) => {
         const title = anime.title.english || anime.title.romaji;
         const cover = anime.coverImage?.extraLarge || anime.coverImage?.large || "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=80";
         const year = anime.startDate?.year;
@@ -46,11 +46,11 @@ export default function AnimeGrid({ animeList = [] }: AnimeProps) {
         return (
           <Link 
             href={`/anime/${anime.id}`} 
-            key={anime.id} 
-            className="group relative rounded-2xl overflow-hidden bg-neutral-900/60 border border-white/10 shadow-xl hover:shadow-[0_15px_40px_rgba(168,85,247,0.25)] hover:border-purple-500/50 transition-all duration-300 flex flex-col justify-between backdrop-blur-md"
+            key={`${anime.id}-${idx}`} 
+            className="group relative rounded-2xl overflow-hidden bg-neutral-900/60 border border-white/10 shadow-xl hover:shadow-[0_15px_40px_rgba(168,85,247,0.25)] hover:border-purple-500/50 focus-visible:border-purple-400 transition-all duration-300 flex flex-col justify-between backdrop-blur-md"
           >
             {/* Poster with gradient & badges */}
-            <div className="aspect-[3/4] w-full relative overflow-hidden bg-neutral-950">
+            <div className="aspect-[2/3] w-full relative overflow-hidden bg-neutral-950">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img 
                 src={cover} 

@@ -1,23 +1,13 @@
 import Link from "next/link";
-import { 
-  COMPREHENSIVE_GLOBAL_CATALOG, 
-  GlobalMediaItem,
-  getStreamingProvidersForMedia
-} from "../lib/tmdb";
+import { COMPREHENSIVE_GLOBAL_CATALOG } from "../lib/tmdb";
 import { 
   Compass, 
   Search, 
-  SlidersHorizontal, 
   Star, 
-  PlayCircle, 
-  Film, 
-  Tv, 
-  Sparkles,
-  ExternalLink,
-  Flame,
-  Globe
+  PlayCircle
 } from "lucide-react";
 import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
+import MediaPoster from "../components/MediaPoster";
 
 export const metadata = {
   title: "Universal Media Catalog | Browse Movies, Series & Anime",
@@ -151,12 +141,21 @@ export default async function BrowsePage({
           </div>
         </div>
 
-        {/* Advanced Multi-Vector Filter Console (Image Reference Implementation) */}
+        {/* Streamlined Filter Console */}
         <AdvancedFilterConsole
           initialKeyword={resolvedParams.q || ""}
           initialType={currentType === "movie" ? "Movie" : currentType === "tv" ? "TV" : "All"}
+          initialRegion={currentRegion}
           initialScore={resolvedParams.score || "All"}
-          initialSort={resolvedParams.sort || "Default"}
+          initialSort={
+            sortParam === "score"
+              ? "Score"
+              : sortParam === "recently added"
+                ? "Recently Added"
+                : sortParam === "name a-z"
+                  ? "Name A-Z"
+                  : "Default"
+          }
           initialGenres={genresParam}
           targetPath="/browse"
           collapsible={true}
@@ -192,22 +191,20 @@ export default async function BrowsePage({
         ) : (
           /* Media Grid */
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
-            {items.map((item) => {
-              const providers = getStreamingProvidersForMedia(item);
-              const hasFree = providers.free.length > 0;
+            {items.map((item, idx) => {
               return (
                 <div
-                  key={item.id}
+                  key={`${item.id}-${idx}`}
                   className="group relative flex flex-col bg-neutral-950 rounded-2xl overflow-hidden border border-white/10 hover:border-purple-500/50 transition-all duration-300 hover:shadow-[0_0_20px_rgba(168,85,247,0.2)]"
                 >
                   {/* Poster */}
                   <div className="relative aspect-[2/3] overflow-hidden bg-neutral-900">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <MediaPoster
                       src={item.posterImage}
                       alt={item.title}
+                      title={item.title}
+                      mediaType={item.mediaType}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
 

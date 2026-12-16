@@ -1,7 +1,26 @@
-export const dynamic = 'force-dynamic';
+export const revalidate = 120;
 import Link from "next/link";
 import { getAiringToday } from "../lib/anilist";
-import { Calendar, PlayCircle, Clock, Tv, ExternalLink, Sparkles, AlertCircle } from "lucide-react";
+import { Calendar, PlayCircle, Clock, Tv, ExternalLink, AlertCircle } from "lucide-react";
+
+interface AiringScheduleItem {
+  episode: number;
+  airingAt: number;
+  media: {
+    id: number;
+    title: {
+      english?: string | null;
+      romaji: string;
+    };
+    coverImage: {
+      extraLarge: string;
+    };
+  };
+}
+
+function getCurrentTimestampMs() {
+  return Date.now();
+}
 
 
 
@@ -11,7 +30,8 @@ export const metadata = {
 };
 
 export default async function SchedulePage() {
-  const schedule = await getAiringToday();
+  const schedule: AiringScheduleItem[] = await getAiringToday();
+  const nowMs = getCurrentTimestampMs();
 
   return (
     <main className="min-h-screen bg-[#050505] text-white p-6 md:p-12 pb-28">
@@ -88,10 +108,10 @@ export default async function SchedulePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {schedule.map((item: any) => {
+              {schedule.map((item) => {
                 const date = new Date(item.airingAt * 1000);
                 const timeString = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-                const isPast = date.getTime() < Date.now();
+                const isPast = date.getTime() < nowMs;
                 const englishTitle = item.media.title.english || item.media.title.romaji;
 
                 return (

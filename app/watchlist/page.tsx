@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { auth, db } from "../lib/firebase";
 import { collection, getDocs, query, orderBy, doc, deleteDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
 import Link from "next/link";
-import { Bookmark, PlayCircle, Trash2, Sparkles, Film, ArrowRight, CheckCircle2 } from "lucide-react";
+import UserProfileCard from "../components/UserProfileCard";
+import MediaPoster from "../components/MediaPoster";
+import { Bookmark, PlayCircle, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 type SavedItem = {
@@ -15,29 +17,8 @@ type SavedItem = {
   addedAt: string;
 };
 
-const SAMPLE_STARTER_ITEMS: SavedItem[] = [
-  {
-    animeId: "16498",
-    title: "Attack on Titan (Shingeki no Kyojin)",
-    image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-73IhOXpJZiDY.png",
-    addedAt: new Date().toISOString()
-  },
-  {
-    animeId: "hollywood-oppenheimer",
-    title: "Oppenheimer",
-    image: "https://image.tmdb.org/t/p/w780/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-    addedAt: new Date().toISOString()
-  },
-  {
-    animeId: "kr-squid-game",
-    title: "Squid Game (오징어 게임)",
-    image: "https://image.tmdb.org/t/p/w780/dDlGjY5q4U667nLom8zZ6qP4xG.jpg",
-    addedAt: new Date().toISOString()
-  }
-];
-
 export default function WatchlistPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [watchlist, setWatchlist] = useState<SavedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageSource, setStorageSource] = useState<"cloud" | "local">("local");
@@ -67,14 +48,8 @@ export default function WatchlistPage() {
           querySnapshot.forEach((doc) => {
             items.push(doc.data() as SavedItem);
           });
-          if (items.length > 0) {
-            setWatchlist(items);
-            setStorageSource("cloud");
-          } else {
-            // Fall back to local items if firestore has none
-            loadFromLocalStorage();
-            setStorageSource("local");
-          }
+          setWatchlist(items);
+          setStorageSource("cloud");
         } catch {
           loadFromLocalStorage();
           setStorageSource("local");
@@ -130,16 +105,6 @@ export default function WatchlistPage() {
     }
   };
 
-  const handleAddDemoItems = () => {
-    try {
-      localStorage.setItem("anime_watchlist", JSON.stringify(SAMPLE_STARTER_ITEMS));
-      setWatchlist(SAMPLE_STARTER_ITEMS);
-      window.dispatchEvent(new Event("watchlist-updated"));
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   const getItemLink = (id: string) => {
     // If pure number, it's AniList ID
     if (/^\d+$/.test(id)) {
@@ -190,6 +155,11 @@ export default function WatchlistPage() {
           </div>
         </div>
 
+        {/* AI Taste Profile Summary */}
+        {user && watchlist.length > 0 && (
+          <UserProfileCard userId={user.uid} watchlist={watchlist} />
+        )}
+
         {/* Empty State */}
         {watchlist.length === 0 ? (
           <div className="text-center py-16 px-6 bg-gradient-to-b from-white/5 to-transparent border border-white/10 rounded-3xl max-w-2xl mx-auto shadow-2xl">
@@ -202,15 +172,9 @@ export default function WatchlistPage() {
             </p>
             
             <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
-              <button
-                onClick={handleAddDemoItems}
-                className="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition-all shadow-[0_0_20px_rgba(168,85,247,0.3)] flex items-center gap-2"
-              >
-                <Sparkles className="w-4 h-4" /> Load 3 Starter Hits
-              </button>
               <Link
                 href="/browse"
-                className="px-6 py-3 bg-white/10 hover:bg-white/15 text-white font-bold rounded-xl text-xs transition-all border border-white/10"
+                className="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition-all shadow-[0_0_20px_rgba(168,85,247,0.3)]"
               >
                 Browse Global Catalog
               </Link>
@@ -263,12 +227,12 @@ export default function WatchlistPage() {
                     className="group relative flex flex-col"
                   >
                     <div className="relative aspect-[2/3] rounded-2xl overflow-hidden mb-3 border border-white/10 group-hover:border-purple-500/50 transition-colors bg-neutral-900 shadow-lg">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <MediaPoster
                         src={item.image}
                         alt={item.title}
+                        title={item.title}
+                        mediaType={/^\d+$/.test(item.animeId) ? "anime" : "movie"}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
 

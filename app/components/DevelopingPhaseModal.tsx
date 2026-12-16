@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Construction, Sparkles, X, ArrowRight, ShieldAlert, CheckCircle2, PlayCircle } from "lucide-react";
-import Link from "next/link";
+import { Construction, X, CheckCircle2 } from "lucide-react";
 
 export default function DevelopingPhaseModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,14 +10,15 @@ export default function DevelopingPhaseModal() {
   const [description, setDescription] = useState("");
 
   useEffect(() => {
-    const handleOpen = (e: CustomEvent) => {
-      setFeatureName(e.detail?.name || "Next-Gen AI Feature");
-      setDescription(e.detail?.desc || "");
+    const handleOpen = (e: Event) => {
+      const customEvent = e as CustomEvent<{ name?: string; desc?: string }>;
+      setFeatureName(customEvent.detail?.name || "Next-Gen AI Feature");
+      setDescription(customEvent.detail?.desc || "");
       setIsOpen(true);
     };
 
-    window.addEventListener("open-developing-modal" as any, handleOpen);
-    return () => window.removeEventListener("open-developing-modal" as any, handleOpen);
+    window.addEventListener("open-developing-modal", handleOpen);
+    return () => window.removeEventListener("open-developing-modal", handleOpen);
   }, []);
 
   if (!isOpen) return null;

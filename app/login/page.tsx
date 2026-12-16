@@ -1,18 +1,71 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { PlayCircle, Mail, Lock, ArrowRight, UserCheck, ShieldCheck } from "lucide-react";
+import { PlayCircle, Mail, Lock, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { auth } from "../lib/firebase";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  onAuthStateChanged,
+  GoogleAuthProvider,
+} from "firebase/auth";
+
+function formatAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || "";
+  if (code === "auth/unauthorized-domain") {
+    return "This domain is not authorized in Firebase. Add it under Firebase Console → Authentication → Settings → Authorized domains.";
+  }
+  if (code === "auth/popup-closed-by-user") {
+    return "Google sign-in popup was closed before completing.";
+  }
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password") {
+    return "Invalid email or password.";
+  }
+  if (code === "auth/email-already-in-use") {
+    return "An account with this email already exists. Try signing in instead.";
+  }
+  if (code === "auth/weak-password") {
+    return "Password should be at least 6 characters.";
+  }
+  return (err as { message?: string })?.message || "An error occurred during authentication.";
+}
 
 export default function LoginPage() {
+  const router = useRouter();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Handle Google redirect sign-in result (used on mobile / when popups are blocked)
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          window.dispatchEvent(new Event("auth-state-changed"));
+          router.replace("/");
+        }
+      })
+      .catch((err) => {
+        setError(formatAuthError(err));
+      });
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (currentUser) {
+        window.dispatchEvent(new Event("auth-state-changed"));
+        router.replace("/");
+      }
+    });
+
+    return () => unsubscribe();
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,35 +77,43 @@ export default function LoginPage() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
-      window.location.href = "/";
-    } catch (err: any) {
-      setError(err.message || "An error occurred during authentication.");
+      window.dispatchEvent(new Event("auth-state-changed"));
+      router.replace("/");
+    } catch (err: unknown) {
+      setError(formatAuthError(err));
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      window.location.href = "/";
-    } catch (err: any) {
-      setError(err.message || "Failed to sign in with Google.");
-    }
-  };
+    setError("");
+    setLoading(true);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
 
-  const handleGuestAccess = () => {
     try {
-      localStorage.setItem("cine_guest_session", JSON.stringify({
-        mode: "guest",
-        displayName: "Cinephile Explorer",
-        timestamp: new Date().toISOString()
-      }));
-    } catch {
-      // ignore
+      await signInWithPopup(auth, provider);
+      window.dispatchEvent(new Event("auth-state-changed"));
+      router.replace("/");
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || "";
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr: unknown) {
+          setError(formatAuthError(redirectErr));
+        }
+      } else {
+        setError(formatAuthError(err));
+      }
+    } finally {
+      setLoading(false);
     }
-    window.location.href = "/";
   };
 
   return (
@@ -76,31 +137,13 @@ export default function LoginPage() {
             </div>
           </Link>
           <h1 className="text-3xl font-black text-white tracking-tight mb-2">
-            {isSignUp ? "Create Account" : "Access Portal"}
+            {isSignUp ? "Create Account" : "Sign In to CineNexus"}
           </h1>
           <p className="text-neutral-400 font-medium text-sm text-center">
-            {isSignUp ? "Join to track your favorite anime and cinema." : "Sync your watchlist, boards, and personalized recommendations."}
+            {isSignUp
+              ? "Join to sync your anime, movies, watchlist, and curated boards."
+              : "Sync your watchlist, curated boards, and personalized recommendations."}
           </p>
-        </div>
-
-        {/* 1-Click Instant Guest Pass Banner */}
-        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-purple-950/40 via-neutral-900 to-neutral-900 border border-purple-500/30 flex items-center justify-between gap-3 shadow-xl">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-white">Instant Demo &amp; Guest Access</p>
-              <p className="text-[11px] text-neutral-400">No email or password needed</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleGuestAccess}
-            className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition-all shadow-[0_0_15px_rgba(168,85,247,0.4)] shrink-0"
-          >
-            Enter Now →
-          </button>
         </div>
 
         {/* Standard Login Form */}
@@ -117,8 +160,8 @@ export default function LoginPage() {
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Mail className="h-4 w-4 text-neutral-500" />
                 </div>
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -129,17 +172,12 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between ml-1">
-                <label className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Password</label>
-                {!isSignUp && (
-                  <span className="text-[11px] text-purple-400">Firebase Demo</span>
-                )}
-              </div>
+              <label className="text-xs font-bold text-neutral-400 uppercase tracking-wider ml-1">Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Lock className="h-4 w-4 text-neutral-500" />
                 </div>
-                <input 
+                <input
                   type="password"
                   required
                   value={password}
@@ -150,12 +188,12 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button 
+            <button
               type="submit"
               disabled={loading}
               className="w-full mt-4 py-3 bg-white text-black font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors shadow-[0_0_20px_rgba(255,255,255,0.2)] text-xs group disabled:opacity-50"
             >
-              {loading ? "Processing..." : (isSignUp ? "Create Free Account" : "Sign In with Credentials")}
+              {loading ? "Processing..." : isSignUp ? "Create Free Account" : "Sign In with Email"}
               {!loading && <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
             </button>
           </form>
@@ -166,15 +204,18 @@ export default function LoginPage() {
                 <div className="w-full border-t border-white/10"></div>
               </div>
               <div className="relative flex justify-center text-[10px]">
-                <span className="bg-[#0f0b15] px-3 text-neutral-500 font-semibold uppercase tracking-wider rounded-full">Or single sign-on</span>
+                <span className="bg-[#0f0b15] px-3 text-neutral-500 font-semibold uppercase tracking-wider rounded-full">
+                  Or single sign-on
+                </span>
               </div>
             </div>
 
             <div className="mt-4 flex flex-col gap-2">
-              <button 
+              <button
                 type="button"
+                disabled={loading}
                 onClick={handleGoogleSignIn}
-                className="w-full flex items-center justify-center gap-2 py-2.5 border border-white/10 rounded-xl hover:bg-white/5 transition-colors text-xs font-semibold text-white"
+                className="w-full flex items-center justify-center gap-2 py-2.5 border border-white/10 rounded-xl hover:bg-white/5 transition-colors text-xs font-semibold text-white disabled:opacity-50"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -182,7 +223,7 @@ export default function LoginPage() {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                 </svg>
-                Sign in with Google
+                {loading ? "Connecting to Google..." : "Sign in with Google"}
               </button>
             </div>
           </div>
@@ -190,9 +231,12 @@ export default function LoginPage() {
 
         <p className="text-center mt-6 text-neutral-500 text-xs font-medium">
           {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-          <button 
+          <button
             type="button"
-            onClick={() => setIsSignUp(!isSignUp)}
+            onClick={() => {
+              setError("");
+              setIsSignUp(!isSignUp);
+            }}
             className="text-white hover:text-purple-400 transition-colors font-bold ml-1"
           >
             {isSignUp ? "Sign in instead" : "Sign up now"}

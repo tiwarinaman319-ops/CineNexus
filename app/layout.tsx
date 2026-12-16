@@ -22,8 +22,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "CineNexus AI — Universal Cinema, Anime & Semantic Intelligence Hub",
-  description: "Next-gen entertainment platform indexing Anime, Hollywood, Bollywood, K-Dramas, and Global Series with Semantic Scene Search, Spoiler-Safe Lore Graphs, Subtitle Immersion, and Trope Matchmaking.",
+  title: "CineNexus AI — Universal Cinema, Anime & Live Sports Hub",
+  description: "Stream Anime, Hollywood, Bollywood, K-Dramas, Global Series, and Live Cricket with instant AI search, trope matchmaking, and personal watchlists.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

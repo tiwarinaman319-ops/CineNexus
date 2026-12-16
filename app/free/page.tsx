@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCuratedFreeAnime } from "../lib/anilist";
 import { getCuratedFreeGlobalMedia } from "../lib/tmdb";
-import { Tv, Play, Film, Globe, Sparkles, ExternalLink, Star } from "lucide-react";
+import { Tv, Play, Film, ExternalLink, Star } from "lucide-react";
 
 type AnimeResult = {
   id: number | string;

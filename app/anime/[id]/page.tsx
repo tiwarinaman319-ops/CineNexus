@@ -29,6 +29,9 @@ type AnimeDetails = {
     site?: string | null;
   };
   episodes?: number | null;
+  nextAiringEpisode?: {
+    episode?: number | null;
+  } | null;
   genres?: string[];
   averageScore?: number;
   characters?: {
@@ -128,7 +131,7 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
 
   try {
     anime = await getAnimeDetails(resolvedParams.id);
-  } catch (e) {
+  } catch {
     // try fallback
   }
 
@@ -157,7 +160,7 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
         const mappingData = await mappingRes.json();
         animeTmdbId = mappingData?.mappings?.themoviedb_id || mappingData?.mappings?.tmdb_id;
       }
-    } catch (e) {
+    } catch {
       // fallback
     }
   }
@@ -175,10 +178,42 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 -mt-20 sm:-mt-28 md:-mt-32 relative z-10">
-        <div className="flex flex-col md:flex-row gap-6 md:gap-8">
-          <div className="w-44 sm:w-52 md:w-64 mx-auto md:mx-0 shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-white/10">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={anime.coverImage?.large ?? ""} alt="Cover" className="w-full h-auto object-cover" />
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
+          <div className="w-44 sm:w-52 md:w-64 mx-auto md:mx-0 shrink-0 self-start md:sticky md:top-8 space-y-4">
+            <div className="rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-neutral-900">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={anime.coverImage?.large ?? ""} alt="Cover" className="w-full h-auto object-cover" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-400 font-semibold">Rating</span>
+                <span className="font-black text-amber-300">
+                  {anime.averageScore ? `${anime.averageScore}%` : "N/A"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-400 font-semibold">Episodes</span>
+                <span className="font-bold text-white">
+                  {anime.episodes ||
+                    (anime.nextAiringEpisode?.episode
+                      ? `${anime.nextAiringEpisode.episode - 1}+ (Airing)`
+                      : "Ongoing")}
+                </span>
+              </div>
+              {anime.genres && anime.genres.length > 0 && (
+                <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
+                  {anime.genres.slice(0, 5).map((g) => (
+                    <span
+                      key={g}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-200 border border-purple-500/25 font-semibold"
+                    >
+                      {g}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="pt-2 md:pt-32 flex-1 min-w-0">
@@ -243,7 +278,11 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
             tmdbId={animeTmdbId}
             anilistId={anime.id}
             youtubeId={anime.trailer?.id || undefined}
-            totalEpisodes={anime.episodes || 12}
+            totalEpisodes={
+              anime.episodes ||
+              (anime.nextAiringEpisode?.episode ? anime.nextAiringEpisode.episode - 1 : undefined) ||
+              24
+            }
             bannerImage={anime.bannerImage || anime.coverImage?.large || undefined}
             category="Japanese Anime"
           />
@@ -278,7 +317,7 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
         ) : (
           <div className="mt-16 bg-neutral-900/50 border border-neutral-800 p-8 rounded-2xl">
             <h2 className="text-xl font-bold text-neutral-400 mb-2">No Official Streams Found</h2>
-            <p className="text-neutral-500">We couldn't find official streams in our database.</p>
+            <p className="text-neutral-500">We couldn&apos;t find official streams in our database.</p>
           </div>
         )}
 
@@ -308,7 +347,29 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 
-            {/* 2. AnimeSalt (Free Anime & Cartoons Hindi/Sub/Dub) */}
+            {/* 2. Muse Asia (Official Free YouTube Anime) */}
+            <a
+              href={`https://www.youtube.com/@MuseAsia/search?query=${encodeURIComponent(anime.title.english || anime.title.romaji)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black shadow-sm"
+            >
+              <span>▶ Muse Asia (Free 1080p)</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            {/* 3. Ani-One Asia (Official Free YouTube Anime) */}
+            <a
+              href={`https://www.youtube.com/@AniOneAsia/search?query=${encodeURIComponent(anime.title.english || anime.title.romaji)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500 hover:text-black shadow-sm"
+            >
+              <span>▶ Ani-One Asia (Official)</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            {/* 4. AnimeSalt (Free Anime & Cartoons Hindi/Sub/Dub) */}
             <a
               href={`https://animesalt.cc/?s=${encodeURIComponent(anime.title.english || anime.title.romaji)}`}
               target="_blank"

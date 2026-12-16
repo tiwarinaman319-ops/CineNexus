@@ -1,24 +1,16 @@
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 import Link from "next/link";
+import MediaPoster from "../components/MediaPoster";
 import { 
   getTrendingGlobal,
-  getCuratedFreeGlobalMedia,
-  GlobalMediaItem,
-  getReferenceLinksForMedia,
   getStreamingProvidersForMedia
 } from "../lib/tmdb";
 import { 
-
-
   Film, 
   Sparkles, 
   PlayCircle, 
   Tv, 
-  Globe, 
   Star, 
-  CheckCircle2, 
-  ExternalLink,
-  Flame,
   Search
 } from "lucide-react";
 
@@ -148,22 +140,22 @@ export default async function MoviesPage({
 
         {/* Movies Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
-          {movies.map((item) => {
+          {movies.map((item, idx) => {
             const providers = getStreamingProvidersForMedia(item);
             const hasFree = providers.free.length > 0;
             return (
               <div
-                key={item.id}
+                key={`${item.id}-${idx}`}
                 className="group relative flex flex-col bg-neutral-950 rounded-2xl overflow-hidden border border-white/10 hover:border-amber-500/50 transition-all duration-300 hover:shadow-[0_0_25px_rgba(245,158,11,0.2)]"
               >
                 {/* Poster & Badges */}
                 <div className="relative aspect-[2/3] overflow-hidden bg-neutral-900">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <MediaPoster
                     src={item.posterImage}
                     alt={item.title}
+                    title={item.title}
+                    mediaType="movie"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
 

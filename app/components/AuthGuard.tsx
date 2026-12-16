@@ -6,7 +6,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
-import DevelopingPhaseModal from "./DevelopingPhaseModal";
+import Footer from "./Footer";
 import { PlayCircle } from "lucide-react";
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
@@ -21,14 +21,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     if (isLoginPage) return;
 
     const checkAuth = (hasFirebaseUser: boolean) => {
-      let hasGuestSession = false;
-      try {
-        hasGuestSession = Boolean(localStorage.getItem("cine_guest_session"));
-      } catch {
-        hasGuestSession = false;
-      }
-
-      if (hasFirebaseUser || hasGuestSession) {
+      if (hasFirebaseUser) {
         setAuthorized(true);
         setChecking(false);
       } else {
@@ -77,13 +70,13 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     <>
       <MobileHeader />
       <Sidebar />
-      <DevelopingPhaseModal />
       <div className="flex w-full">
         {/* Desktop & Smart TV Spacer aligned with Sidebar width */}
         <div className="hidden md:block w-64 2xl:w-72 shrink-0"></div>
 
         <main className="flex-1 min-w-0 flex flex-col min-h-screen pt-16 md:pt-0 pb-20 md:pb-0">
-          {children}
+          <div className="flex-1">{children}</div>
+          <Footer />
         </main>
       </div>
     </>

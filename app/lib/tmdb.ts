@@ -1,4 +1,8 @@
-import { getLiveMediaById, searchLiveGlobalCatalog } from "@/app/lib/liveMediaFallback";
+import {
+  getLiveMediaById,
+  searchLiveGlobalCatalog,
+  getLiveTopMovies,
+} from "@/app/lib/liveMediaFallback";
 
 // TMDB Global Entertainment Intelligence & Streaming Data Layer
 // Complete Worldwide Coverage: American, Indian, Chinese, Korean, German, Spanish, Japanese, and Global Media
@@ -38,6 +42,7 @@ export interface GlobalMediaItem {
   cast?: { name: string; character: string; image?: string }[];
   episodesCount?: number;
   seasonsCount?: number;
+  episodesPerSeason?: Record<number, number>;
   // Free & Paid Streaming Providers
   freeOnYouTube?: boolean;
   youtubeFullVideoId?: string;
@@ -257,9 +262,6 @@ export function createDynamicMediaItem(searchQuery: string): GlobalMediaItem {
     tone
   };
 }
-
-const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
-const TMDB_API_KEY = process.env.TMDB_API_KEY || "";
 
 // Curated high-fidelity worldwide entertainment database spanning all major regions
 const RAW_GLOBAL_CATALOG: GlobalMediaItem[] = [
@@ -2973,32 +2975,37 @@ export const COMPREHENSIVE_GLOBAL_CATALOG: GlobalMediaItem[] = Array.from(
   new Map(RAW_GLOBAL_CATALOG.map((item) => [item.id, item])).values()
 );
 
-// Helper to fetch directly from TMDB when an API key is present
-async function fetchFromTMDB(endpoint: string, params: Record<string, string> = {}) {
-  if (!TMDB_API_KEY) return null;
-  
-  try {
-    const url = new URL(`https://api.themoviedb.org/3${endpoint}`);
-    url.searchParams.set("api_key", TMDB_API_KEY);
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    
-    const res = await fetch(url.toString(), { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (err) {
-    console.warn("TMDB API fetch failed, falling back to curated data:", err);
-    return null;
+function mergeUniqueByTitle(primary: GlobalMediaItem[], secondary: GlobalMediaItem[]): GlobalMediaItem[] {
+  const seenIds = new Set<string>();
+  const seenTitles = new Set<string>();
+  const merged: GlobalMediaItem[] = [];
+
+  for (const item of [...primary, ...secondary]) {
+    const idKey = String(item.id).toLowerCase();
+    const titleKey = item.title.toLowerCase().trim();
+    if (!seenIds.has(idKey) && !seenTitles.has(titleKey)) {
+      seenIds.add(idKey);
+      seenTitles.add(titleKey);
+      merged.push(item);
+    }
   }
+  return merged;
 }
 
 // 1. Trending Global Entertainment (Movies & Series Worldwide)
 export async function getTrendingGlobal(): Promise<GlobalMediaItem[]> {
-  return COMPREHENSIVE_GLOBAL_CATALOG;
+  const [usLive, inLive] = await Promise.all([
+    getLiveTopMovies("us").catch(() => []),
+    getLiveTopMovies("in").catch(() => []),
+  ]);
+  return mergeUniqueByTitle([...usLive, ...inLive], COMPREHENSIVE_GLOBAL_CATALOG);
 }
 
 // 2. American Media (Hollywood Blockbusters & US Series)
 export async function getAmericanMedia(): Promise<GlobalMediaItem[]> {
-  return COMPREHENSIVE_GLOBAL_CATALOG.filter(c => c.category === "american");
+  const curated = COMPREHENSIVE_GLOBAL_CATALOG.filter(c => c.category === "american");
+  const liveUs = await getLiveTopMovies("us").catch(() => []);
+  return mergeUniqueByTitle(curated, liveUs);
 }
 
 // 3. Chinese Media (C-Dramas, Donghua & Chinese Cinema)
@@ -3018,7 +3025,9 @@ export async function getGermanMedia(): Promise<GlobalMediaItem[]> {
 
 // 6. Indian Media (Bollywood, Tollywood & Desi Series)
 export async function getIndianMedia(): Promise<GlobalMediaItem[]> {
-  return COMPREHENSIVE_GLOBAL_CATALOG.filter(c => c.category === "indian");
+  const curated = COMPREHENSIVE_GLOBAL_CATALOG.filter(c => c.category === "indian");
+  const liveIn = await getLiveTopMovies("in").catch(() => []);
+  return mergeUniqueByTitle(curated, liveIn);
 }
 
 // 7. Spanish & European Masterpieces
@@ -3448,8 +3457,22 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     isFree: true
   });
 
-  // 3. AnimeSalt & HiAnime (for Anime, Cartoons, Asian drama & Donghua)
+  // 3. AnimeSalt, Muse Asia, Ani-One Asia & HiAnime (for Anime, Cartoons, Asian drama & Donghua)
   if (media.category === "chinese" || media.category === "korean" || media.category === "japanese" || media.genres.includes("Animation") || media.genres.includes("Donghua") || media.genres.includes("Anime") || media.genres.includes("Cartoon")) {
+    free.push({
+      site: "Muse Asia (YouTube Free)",
+      type: "free",
+      url: `https://www.youtube.com/@MuseAsia/search?query=${encodeURIComponent(media.title)}`,
+      badge: "🟢 Official Free 1080p Anime",
+      isFree: true
+    });
+    free.push({
+      site: "Ani-One Asia (YouTube Free)",
+      type: "free",
+      url: `https://www.youtube.com/@AniOneAsia/search?query=${encodeURIComponent(media.title)}`,
+      badge: "🟢 Official Licensed Anime",
+      isFree: true
+    });
     free.push({
       site: "AnimeSalt (Anime & Cartoons)",
       type: "free",
@@ -3477,12 +3500,36 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     });
   }
 
+  if (media.category === "korean") {
+    free.push({
+      site: "KOCOWA+",
+      type: "free",
+      url: `https://www.kocowa.com/en_us/search/${encodeURIComponent(media.title)}`,
+      badge: "🇰🇷 K-Drama & Variety",
+      isFree: true
+    });
+  }
+
   if (media.category === "indian") {
     free.push({
       site: "JioHotstar",
       type: "free",
       url: `https://www.hotstar.com/in/explore?search_query=${encodeURIComponent(media.title)}`,
       badge: "🇮🇳 JioHotstar (Free & VIP)",
+      isFree: true
+    });
+    free.push({
+      site: "ZEE5",
+      type: "free",
+      url: `https://www.zee5.com/search?q=${encodeURIComponent(media.title)}`,
+      badge: "🇮🇳 Indian Movies & Originals",
+      isFree: true
+    });
+    free.push({
+      site: "SonyLIV",
+      type: "free",
+      url: `https://www.sonyliv.com/search/${encodeURIComponent(media.title)}`,
+      badge: "🇮🇳 Hindi & Regional Series",
       isFree: true
     });
   }
@@ -3546,6 +3593,55 @@ export function getStreamingProvidersForMedia(media: GlobalMediaItem): {
     badge: "🟡 US/UK Region Only",
     isFree: true
   });
+
+  // 11. Fawesome TV (100% Free, No Sign-In Required)
+  free.push({
+    site: "Fawesome TV",
+    type: "free",
+    url: `https://fawesome.tv/search?q=${encodeURIComponent(media.title)}`,
+    badge: "🟢 Free • No Sign-In",
+    isFree: true
+  });
+
+  // 12. The Roku Channel (Free Movies & TV, No Sign-In)
+  free.push({
+    site: "The Roku Channel",
+    type: "free",
+    url: `https://therokuchannel.roku.com/search/${encodeURIComponent(media.title)}`,
+    badge: "🟢 Free • No Sign-In",
+    isFree: true
+  });
+
+  // 13. DistroTV (Global Free Hollywood & Bollywood, No Sign-In)
+  free.push({
+    site: "DistroTV",
+    type: "free",
+    url: `https://distro.tv/search/${encodeURIComponent(media.title)}`,
+    badge: "🟢 Free Global • No Sign-In",
+    isFree: true
+  });
+
+  // 14. Goldmines Official (Free Bollywood & Dubbed Hollywood on YouTube)
+  if (media.category === "indian" || media.category === "american") {
+    free.push({
+      site: "Goldmines Official (YouTube)",
+      type: "free",
+      url: `https://www.youtube.com/@GoldminesTelefilms/search?query=${encodeURIComponent(media.title)}`,
+      badge: "🇮🇳 Free Hindi / Dubbed HD",
+      isFree: true
+    });
+  }
+
+  // 14. AsianCrush (Free Asian Cinema & Dramas)
+  if (media.category === "chinese" || media.category === "korean" || media.category === "japanese") {
+    free.push({
+      site: "AsianCrush",
+      type: "free",
+      url: `https://www.asiancrush.com/search?q=${encodeURIComponent(media.title)}`,
+      badge: "🟢 Free Asian Cinema",
+      isFree: true
+    });
+  }
 
   // Universal Official Paid / Subscription Platforms:
   // 1. Netflix

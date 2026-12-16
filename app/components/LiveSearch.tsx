@@ -9,9 +9,6 @@ import {
   Sparkles, 
   Star, 
   Play, 
-  Film, 
-  Tv, 
-  ExternalLink, 
   ArrowRight,
   Loader2
 } from "lucide-react";
@@ -55,13 +52,9 @@ export default function LiveSearch({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setResults([]);
-      setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
-    setIsOpen(true);
     const controller = new AbortController();
 
     const timer = setTimeout(async () => {
@@ -73,8 +66,8 @@ export default function LiveSearch({
           const data = await res.json();
           setResults(data.results || []);
         }
-      } catch (err: any) {
-        if (err.name !== "AbortError") {
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name !== "AbortError") {
           console.error("Live search failed:", err);
         }
       } finally {
@@ -118,6 +111,7 @@ export default function LiveSearch({
   const handleClear = () => {
     setQuery("");
     setResults([]);
+    setIsLoading(false);
     setIsOpen(false);
     inputRef.current?.focus();
   };
@@ -152,8 +146,16 @@ export default function LiveSearch({
           value={query}
           autoFocus={autoFocus}
           onChange={(e) => {
-            setQuery(e.target.value);
+            const val = e.target.value;
+            setQuery(val);
             setSelectedIndex(-1);
+            if (val.trim().length < 2) {
+              setResults([]);
+              setIsLoading(false);
+            } else {
+              setIsLoading(true);
+              setIsOpen(true);
+            }
           }}
           onFocus={() => {
             if (results.length > 0) setIsOpen(true);
@@ -212,11 +214,35 @@ export default function LiveSearch({
             </span>
           </div>
 
+          {/* Top Direct Info & YouTube Action Bar */}
+          {query.trim().length >= 2 && (
+            <div className="px-3 py-2 bg-purple-950/20 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <Link
+                href={`/media/dynamic-${encodeURIComponent(query.trim().toLowerCase().replace(/\s+/g, "-"))}`}
+                onClick={() => {
+                  setIsOpen(false);
+                  if (onSelectResult) onSelectResult();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 font-bold transition-colors"
+              >
+                Open Info for &ldquo;{query.trim()}&rdquo; →
+              </Link>
+              <a
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query.trim() + " full official")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-red-600/25 hover:bg-red-600/40 text-red-300 font-bold transition-colors"
+              >
+                YouTube Search ↗
+              </a>
+            </div>
+          )}
+
           {/* Results List */}
           <div className="overflow-y-auto max-h-[50vh] divide-y divide-white/5 scrollbar-hide">
             {results.length === 0 && !isLoading && (
               <div className="p-6 text-center">
-                <p className="text-xs text-neutral-400">No instant matches found for "{query}".</p>
+                <p className="text-xs text-neutral-400">No instant matches found for &quot;{query}&quot;.</p>
                 <Link
                   href={`/search?q=${encodeURIComponent(query)}`}
                   onClick={() => {
@@ -237,6 +263,15 @@ export default function LiveSearch({
                   key={`${item.id}-${idx}`}
                   href={item.href}
                   onClick={() => {
+                    fetch("/api/feedback", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        type: "search_click",
+                        query: query.trim(),
+                        title: item.title,
+                      }),
+                    }).catch(() => {});
                     setIsOpen(false);
                     if (onSelectResult) onSelectResult();
                   }}

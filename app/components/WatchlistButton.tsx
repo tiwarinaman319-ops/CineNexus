@@ -4,7 +4,14 @@ import { useState, useEffect } from "react";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { auth, db } from "../lib/firebase";
 import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+
+type SavedItem = {
+  animeId: string;
+  title: string;
+  image: string;
+  addedAt: string;
+};
 
 type Props = {
   animeId: string;
@@ -13,13 +20,13 @@ type Props = {
 };
 
 export default function WatchlistButton({ animeId, title, image }: Props) {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Sync initial state from Firebase or LocalStorage
   useEffect(() => {
-    const checkSaved = async (currentUser: any) => {
+    const checkSaved = async (currentUser: FirebaseUser | null) => {
       if (currentUser) {
         try {
           const docRef = doc(db, "users", currentUser.uid, "watchlist", animeId);
@@ -39,8 +46,8 @@ export default function WatchlistButton({ animeId, title, image }: Props) {
       try {
         const local = localStorage.getItem("anime_watchlist");
         if (local) {
-          const items = JSON.parse(local);
-          setIsSaved(items.some((i: any) => String(i.animeId) === String(animeId)));
+          const items: SavedItem[] = JSON.parse(local);
+          setIsSaved(items.some((i) => String(i.animeId) === String(animeId)));
         } else {
           setIsSaved(false);
         }
@@ -94,7 +101,7 @@ export default function WatchlistButton({ animeId, title, image }: Props) {
     // Guest / LocalStorage Mode
     try {
       const local = localStorage.getItem("anime_watchlist");
-      let items: any[] = local ? JSON.parse(local) : [];
+      let items: SavedItem[] = local ? JSON.parse(local) : [];
       if (isSaved) {
         items = items.filter((i) => String(i.animeId) !== String(animeId));
         setIsSaved(false);
