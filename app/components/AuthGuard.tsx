@@ -50,7 +50,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   }, [isLoginPage, router]);
 
   if (isLoginPage) {
-    return <main className="flex-1 min-w-0 flex flex-col min-h-screen">{children}</main>;
+    return <main className="w-full min-h-screen">{children}</main>;
   }
 
   if (checking || !authorized) {

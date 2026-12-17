@@ -168,7 +168,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex flex-col items-center min-h-screen w-full px-4 sm:px-6 py-8 sm:py-12 overflow-y-auto overflow-x-hidden bg-[#07090f]">
+    <div className="relative flex flex-col items-center min-h-screen w-full px-4 sm:px-6 py-8 sm:py-12 overflow-x-clip bg-[#07090f]">
       {/* Cyan-Violet-Magenta Ambient Glow */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute -top-[18%] -left-[12%] w-[65%] h-[65%] bg-cyan-500/15 blur-[160px] rounded-full mix-blend-screen" />
@@ -180,7 +180,7 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md my-auto"
+        className="relative z-10 w-full max-w-md"
       >
         <div className="flex flex-col items-center mb-6">
           <Link href="/" className="group mb-3">
