@@ -65,9 +65,9 @@ export default function AnimeRow({ title, animeList }: { title: string; animeLis
           </div>
           <Link
             href="/anime"
-            className="text-xs font-bold text-neutral-400 hover:text-white transition-colors uppercase tracking-wider ml-2"
+            className="text-xs font-bold text-purple-400 hover:text-purple-300 transition-colors ml-2"
           >
-            Explore All →
+            See all →
           </Link>
         </div>
       </div>
@@ -88,7 +88,7 @@ export default function AnimeRow({ title, animeList }: { title: string; animeLis
               className="snap-start shrink-0"
             >
               <Link
-                href={`/anime/${anime.id}`}
+                href={`/watch/anime/${anime.id}`}
                 className="block w-[155px] sm:w-[180px] md:w-[215px] 2xl:w-[250px] group relative rounded-2xl overflow-hidden bg-neutral-900/90 border border-white/10 shadow-xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] hover:border-purple-500/50 focus-visible:border-purple-400 transition-all duration-300"
               >
                 <div className="aspect-[2/3] w-full relative overflow-hidden bg-neutral-950">
@@ -99,6 +99,16 @@ export default function AnimeRow({ title, animeList }: { title: string; animeLis
                     mediaType="anime"
                     className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500 ease-out"
                   />
+
+                  {/* 9Anime-inspired top badges */}
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                    <span className="px-2 py-0.5 rounded-md bg-white/95 text-neutral-900 text-[10px] font-black shadow-sm">
+                      PG-13
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-purple-600/95 text-white text-[10px] font-black shadow-sm">
+                      HD
+                    </span>
+                  </div>
 
                   {/* Overlay Gradient */}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#08080c] via-[#08080c]/30 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />

@@ -1,5 +1,5 @@
-export { runMovieSearchAgent } from "./movieSearchAgent";
-export type { InstantSearchResult } from "./movieSearchAgent";
+export { runMovieSearchAgent, normalizeMediaTypeFilter } from "./movieSearchAgent";
+export type { InstantSearchResult, MediaTypeFilter } from "./movieSearchAgent";
 
 export { parseQueryIntent } from "./queryIntentParser";
 export type { ParsedSearchIntent } from "./queryIntentParser";
@@ -21,8 +21,12 @@ export type { SportsServer, ScoreCenter } from "./sportsAgent";
 
 export {
   recordFeedbackSignal,
+  recordSearchQuery,
   getSearchBoost,
   getServerScore,
   getLearningSnapshot,
+  getLearningVersion,
 } from "./learningLoop";
-export type { FeedbackSignal } from "./learningLoop";
+export type { FeedbackSignal, MediaKind } from "./learningLoop";
+
+export { expandQueryAliases } from "./fuzzyMatcher";

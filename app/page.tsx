@@ -1,5 +1,5 @@
 export const revalidate = 300;
-import Hero from "./components/Hero";
+import Hero, { type FeaturedHeroItem } from "./components/Hero";
 import AutoRefreshFeed from "./components/AutoRefreshFeed";
 import AnimeRow from "./components/AnimeRow";
 import AiringSchedule from "./components/AiringSchedule";
@@ -11,17 +11,14 @@ import {
   getNostalgicCartoons, 
   getAiringToday 
 } from "./lib/anilist";
-import { 
-  getAmericanMedia, 
-  getChineseMedia, 
-  getKoreanMedia, 
-  getGermanMedia, 
-  getIndianMedia,
-  getSpanishAndEuropeanMedia 
-} from "./lib/tmdb";
 import {
-  Globe,
-} from "lucide-react";
+  getAmericanMedia,
+  getChineseMedia,
+  getKoreanMedia,
+  getGermanMedia,
+  getIndianMedia,
+  getSpanishAndEuropeanMedia
+} from "./lib/tmdb";
 
 export default async function Page() {
   // Fetch both Anime Portal data AND Global International Media in parallel
@@ -55,56 +52,80 @@ export default async function Page() {
     getSpanishAndEuropeanMedia().catch(() => [])                   // Spanish Sagas (Money Heist)
   ]);
 
+  // Build dynamic trending slides from live AniList & Global Cinema feeds
+  const animeSlides: FeaturedHeroItem[] = (Array.isArray(trendingJP) ? trendingJP : [])
+    .slice(0, 3)
+    .map((a: {
+      id: number | string;
+      title: { english?: string | null; romaji: string };
+      description?: string | null;
+      bannerImage?: string | null;
+      coverImage: { extraLarge: string };
+      averageScore?: number | null;
+      seasonYear?: number | null;
+      genres?: string[];
+      episodes?: number | null;
+    }, idx: number) => ({
+      id: String(a.id),
+      title: a.title.english || a.title.romaji,
+      tagline: idx === 0 ? "Trending #1 Anime Right Now" : "Hot New Season Release",
+      overview: a.description
+        ? a.description.replace(/<[^>]*>/g, "").slice(0, 180)
+        : "Stream the latest trending anime episodes free in HD.",
+      backdropImage: a.bannerImage || "",
+      posterImage: a.coverImage.extraLarge,
+      href: `/anime/${a.id}`,
+      type: "anime" as const,
+      rating: a.averageScore ? (a.averageScore / 10).toFixed(1) : "8.5",
+      year: String(a.seasonYear || "2026"),
+      genres: (a.genres || ["Anime", "Action"]).slice(0, 4),
+      badge: idx === 0 ? "Trending #1 Anime" : "Trending Anime",
+      quality: "1080p FHD",
+      durationOrEpisodes: a.episodes ? `${a.episodes} Episodes` : "Ongoing Series",
+    }));
+
+  const globalPool = [
+    ...(Array.isArray(american) ? american.slice(0, 2) : []),
+    ...(Array.isArray(korean) ? korean.slice(0, 1) : []),
+    ...(Array.isArray(indian) ? indian.filter((m) => m.id !== "in-rrr").slice(0, 1) : []),
+  ];
+
+  const globalSlides: FeaturedHeroItem[] = globalPool.slice(0, 3).map((m) => ({
+    id: String(m.id),
+    title: m.title,
+    tagline: `${m.countryName} • ${m.tone || "Featured Release"}`,
+    overview: m.overview,
+    backdropImage: m.backdropImage || "",
+    posterImage: m.posterImage,
+    href: `/media/${m.id}`,
+    type: m.mediaType === "tv" ? ("tv" as const) : ("movie" as const),
+    rating: String(m.rating || "8.2"),
+    year: String(m.releaseYear || "2025"),
+    genres: (m.genres || ["Drama"]).slice(0, 4),
+    badge: m.mediaType === "tv" ? "Trending Series" : "Trending Movie",
+    quality: "4K / FHD",
+    durationOrEpisodes: m.episodesCount ? `${m.episodesCount} Episodes` : "Feature Film",
+  }));
+
+  const dynamicHeroSlides: FeaturedHeroItem[] = [];
+  const maxPairs = Math.max(animeSlides.length, globalSlides.length);
+  for (let i = 0; i < maxPairs; i += 1) {
+    if (animeSlides[i]) dynamicHeroSlides.push(animeSlides[i]);
+    if (globalSlides[i]) dynamicHeroSlides.push(globalSlides[i]);
+  }
+
   return (
     <main className="min-h-screen bg-transparent text-white pb-24 overflow-x-hidden">
       <AutoRefreshFeed />
-      <Hero />
-      
+      <Hero featuredItems={dynamicHeroSlides} />
+
       <div id="browse" className="relative -mt-6 pt-6">
         
         {/* Quick Hub Dashboard */}
         <DashboardQuickBar />
 
-        {/* Continue Watching History (shown when user has watched titles) */}
+        {/* Continue Watching History */}
         <ContinueWatchingRow />
-
-        {/* Quick Culture & Category Jump Bar */}
-        <div className="px-4 sm:px-6 md:px-12 max-w-7xl mx-auto mb-8">
-          <div className="px-4 py-3 rounded-2xl bg-neutral-900/70 border border-white/10 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
-            <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-purple-400" />
-              <span className="text-[11px] font-black uppercase tracking-wider text-neutral-300">
-                Jump To:
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <a href="#airing" className="px-2.5 py-1 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-xs font-bold border border-purple-500/30 text-purple-300 transition-all flex items-center gap-1">
-                <span>⚡</span> Releasing Today
-              </a>
-              <a href="#anime-jp" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇯🇵</span> Anime
-              </a>
-              <a href="#cartoons" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🎈</span> Cartoons
-              </a>
-              <a href="#american" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇺🇸</span> Hollywood
-              </a>
-              <a href="#indian" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇮🇳</span> Indian Cinema
-              </a>
-              <a href="#korean" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇰🇷</span> K-Drama
-              </a>
-              <a href="#chinese" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇨🇳</span> C-Drama
-              </a>
-              <a href="#german" className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold border border-white/10 text-neutral-300 hover:text-white transition-all flex items-center gap-1">
-                <span>🇩🇪</span> German
-              </a>
-            </div>
-          </div>
-        </div>
 
         {/* 1. ORIGINAL ANIME SCHEDULE: Anime Releasing Today */}
         <section id="airing">

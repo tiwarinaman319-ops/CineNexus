@@ -8,7 +8,6 @@ import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
 import Footer from "./Footer";
 import VoiceAgentWidget from "./VoiceAgentWidget";
-import { PlayCircle } from "lucide-react";
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -56,9 +55,10 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
 
   if (checking || !authorized) {
     return (
-      <div className="min-h-screen w-full bg-[#050608] flex flex-col items-center justify-center gap-4 text-white">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-rose-500 flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.4)] animate-pulse">
-          <PlayCircle className="w-6 h-6 text-white" fill="white" />
+      <div className="min-h-screen w-full bg-[#07090f] flex flex-col items-center justify-center gap-4 text-white">
+        <div className="w-14 h-14 rounded-2xl overflow-hidden border border-cyan-400/30 bg-[#0d1017] shadow-[0_0_30px_rgba(34,211,238,0.3)] animate-pulse">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/cinenexus-icon.png" alt="CineNexus" className="w-full h-full object-cover" />
         </div>
         <p className="text-xs font-bold uppercase tracking-widest text-neutral-400">
           Verifying CineNexus Session...

@@ -6,7 +6,7 @@ import {
 } from "@/app/lib/tmdb";
 import { searchAnime } from "@/app/lib/anilist";
 import { getSearchBoost } from "./learningLoop";
-import { computeVectorSimilarity } from "./fuzzyMatcher";
+import { computeVectorSimilarity, expandQueryAliases } from "./fuzzyMatcher";
 
 export interface RecommendationItem {
   id: string | number;
@@ -538,8 +538,17 @@ function inferThemesFromCatalog(item: GlobalMediaItem): string[] {
   if (/\bheist\b/.test(blob)) themes.push("heist");
   if (/\banti-?hero\b/.test(blob)) themes.push("anti-hero");
   if (/\bunderdog\b/.test(blob)) themes.push("underdog");
-  if (/\bfast-?paced\b/.test(blob)) themes.push("fast paced");
+  if (/\bfast-?paced\b|\bintense\b|\badrenaline\b/.test(blob)) themes.push("fast paced");
   if (/\bslow-?burn\b/.test(blob)) themes.push("slow burn");
+  if (/\bfeel-?good\b|\bwholesome\b|\buplifting\b|\bheartwarming\b|\bcomedy\b|\bcozy\b/.test(blob)) {
+    themes.push("feel-good");
+  }
+  if (/\bemotional\b|\btearjerker\b|\bheartbreaking\b|\btragic\b|\bsad\b/.test(blob)) {
+    themes.push("emotional");
+  }
+  if (/\bnostalgic\b|\bchildhood\b|\bclassic\b/.test(blob)) {
+    themes.push("nostalgic");
+  }
 
   return Array.from(new Set(themes));
 }
@@ -604,7 +613,7 @@ function scoreCandidate(
 
   // 5. Rating quality + learning loop boost
   score += (candidate.rating || 7.5) * 2.5;
-  score += getSearchBoost(intent.rawQuery, candidate.title);
+  score += getSearchBoost(intent.rawQuery, candidate.title, candidate.genres);
 
   return { score, matchedGenres, matchedThemes };
 }
@@ -775,9 +784,11 @@ export async function runSearchRecommender(
   }
 
   // 3. Supplement with live AniList + Global search matching intent
-  const liveQuery =
+  const rawLiveQuery =
     intent.cleanSearchTerm ||
     [...intent.genres, ...intent.themes].slice(0, 3).join(" ");
+  const expandedAliases = expandQueryAliases(rawLiveQuery);
+  const liveQuery = expandedAliases[1] || expandedAliases[0] || rawLiveQuery;
 
   if (liveQuery.trim().length >= 2) {
     const wantAnime =

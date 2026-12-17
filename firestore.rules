@@ -11,10 +11,14 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.keys().hasAll(['animeId', 'title', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['animeId', 'title', 'image', 'addedAt'])
         && request.resource.data.animeId is string
+        && request.resource.data.animeId.size() > 0
         && request.resource.data.animeId.size() <= 128
         && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 300
+        && (!('image' in request.resource.data) || (request.resource.data.image is string && request.resource.data.image.size() <= 1000))
         && request.resource.data.addedAt is string
         && request.resource.data.addedAt.size() <= 64;
     }

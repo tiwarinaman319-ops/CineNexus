@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { PlayCircle } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="mt-auto border-t border-white/10 bg-black/40 backdrop-blur-xl px-6 md:px-12 py-8 text-xs text-neutral-400">
+    <footer className="mt-auto border-t border-white/10 bg-[#07090f]/70 backdrop-blur-xl px-6 md:px-12 py-8 text-xs text-neutral-400">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex flex-col gap-2">
           <Link href="/" className="flex items-center gap-2 text-white font-black text-base tracking-tight">
-            <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-purple-500 to-rose-500 flex items-center justify-center">
-              <PlayCircle className="w-3.5 h-3.5 text-white" fill="white" />
+            <span className="w-7 h-7 rounded-lg overflow-hidden border border-cyan-400/30 bg-[#0d1017]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/cinenexus-icon.png" alt="CineNexus" className="w-full h-full object-cover" />
             </span>
-            <span>CineNexus</span>
-            <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-black">
+            <span className="bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent">
+              CineNexus
+            </span>
+            <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 font-black">
               AI
             </span>
           </Link>

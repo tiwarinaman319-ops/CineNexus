@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../lib/firebase";
+import { ALIAS_UPDATED_EVENT, getStoredUserAlias } from "../lib/userAlias";
 import {
   Tv,
   Film,
@@ -97,6 +100,36 @@ function readWatchlistCount(): number {
 
 export default function DashboardQuickBar() {
   const [watchlistCount, setWatchlistCount] = useState<number>(0);
+  const [userName, setUserName] = useState<string>("");
+
+  useEffect(() => {
+    const syncAlias = () => {
+      const alias = getStoredUserAlias();
+      if (alias?.callName) {
+        setUserName(alias.callName);
+      }
+    };
+    syncAlias();
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      const alias = getStoredUserAlias();
+      if (alias?.callName) {
+        setUserName(alias.callName);
+      } else if (currentUser) {
+        const name =
+          currentUser.displayName ||
+          currentUser.email?.split("@")[0] ||
+          "";
+        setUserName(name);
+      } else {
+        setUserName("");
+      }
+    });
+    window.addEventListener(ALIAS_UPDATED_EVENT, syncAlias);
+    return () => {
+      unsubscribe();
+      window.removeEventListener(ALIAS_UPDATED_EVENT, syncAlias);
+    };
+  }, []);
 
   useEffect(() => {
     const syncCount = () => {
@@ -134,7 +167,7 @@ export default function DashboardQuickBar() {
             </span>
             <div>
               <h2 className="text-sm sm:text-base font-black tracking-tight text-white">
-                Your Hub
+                {userName ? `Welcome back, ${userName}` : "Your Hub"}
               </h2>
               <p className="text-[11px] text-neutral-400 hidden sm:block">
                 Jump straight into live streams, curated catalogs, or your saved queue

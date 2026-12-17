@@ -1,5 +1,6 @@
 import { getAnimeDetails } from "../../lib/anilist";
 import { getMediaDetails } from "../../lib/tmdb";
+import { withCoalescedCache } from "../../lib/requestCache";
 import VideoPlayer from "../../components/VideoPlayer";
 import OmniStreamPlayer, { POPULAR_ANIME_TMDB_MAP } from "../../components/OmniStreamPlayer";
 import WatchlistButton from "../../components/WatchlistButton";
@@ -152,17 +153,26 @@ export default async function AnimePage({ params }: { params: Promise<{ id: stri
   const strAnimeId = String(anime.id);
   let animeTmdbId: number | string | undefined = POPULAR_ANIME_TMDB_MAP[strAnimeId];
   if (!animeTmdbId) {
-    try {
-      const mappingRes = await fetch(`https://api.ani.zip/mappings?anilist_id=${strAnimeId}`, {
-        next: { revalidate: 86400 }
-      });
-      if (mappingRes.ok) {
-        const mappingData = await mappingRes.json();
-        animeTmdbId = mappingData?.mappings?.themoviedb_id || mappingData?.mappings?.tmdb_id;
+    animeTmdbId = await withCoalescedCache<number | string | undefined>(
+      `anizip-tmdb:${strAnimeId}`,
+      86_400_000,
+      async () => {
+        try {
+          const mappingRes = await fetch(
+            `https://api.ani.zip/mappings?anilist_id=${strAnimeId}`,
+            {
+              cache: "no-store",
+              signal: AbortSignal.timeout(4000),
+            }
+          );
+          if (!mappingRes.ok) return undefined;
+          const mappingData = await mappingRes.json();
+          return mappingData?.mappings?.themoviedb_id || mappingData?.mappings?.tmdb_id;
+        } catch {
+          return undefined;
+        }
       }
-    } catch {
-      // fallback
-    }
+    );
   }
 
   return (

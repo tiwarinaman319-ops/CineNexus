@@ -18,12 +18,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#050608",
+  themeColor: "#07090f",
 };
 
 export const metadata: Metadata = {
   title: "CineNexus AI — Universal Cinema, Anime & Live Sports Hub",
   description: "Stream Anime, Hollywood, Bollywood, K-Dramas, Global Series, and Live Cricket with instant AI search, trope matchmaking, and personal watchlists.",
+  icons: {
+    icon: "/cinenexus-icon.png",
+    apple: "/cinenexus-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -32,7 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#050608] text-neutral-200 selection:bg-purple-500/30">
+      <body className="min-h-full flex flex-col bg-[#07090f] text-neutral-200 selection:bg-cyan-500/30">
         <AuthGuard>{children}</AuthGuard>
       </body>
     </html>

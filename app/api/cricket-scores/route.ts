@@ -220,7 +220,8 @@ async function fetchScorepanelMatches(): Promise<LiveCricketMatch[] | null> {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const requestedMatchId = searchParams.get("matchId")?.trim();
+  const rawMatchId = searchParams.get("matchId")?.trim() || "";
+  const requestedMatchId = /^[a-zA-Z0-9_-]{1,40}$/.test(rawMatchId) ? rawMatchId : undefined;
 
   try {
     const matches = await withCoalescedCache("cricket:scorepanel", CRICKET_CACHE_TTL_MS, fetchScorepanelMatches);

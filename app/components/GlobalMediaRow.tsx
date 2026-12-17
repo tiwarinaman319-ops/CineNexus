@@ -97,7 +97,7 @@ export default function GlobalMediaRow({ title, badge, subtitle, mediaList }: Gl
             className="snap-start shrink-0"
           >
             <Link
-              href={`/media/${item.id}`}
+              href={`/watch/media/${item.id}`}
               className="block w-[155px] sm:w-[180px] md:w-[220px] 2xl:w-[260px] group relative rounded-2xl overflow-hidden bg-neutral-900/90 border border-white/10 shadow-xl hover:shadow-[0_20px_50px_rgba(0,0,0,0.8)] hover:border-purple-500/50 focus-visible:border-purple-400 transition-all duration-500"
             >
               <div className="aspect-[2/3] w-full relative overflow-hidden bg-neutral-950">

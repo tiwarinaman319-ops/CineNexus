@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { auth } from "../lib/firebase";
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
-import { WATCH_LINKS, DISCOVER_LINKS, LIBRARY_LINKS, type NavLinkItem } from "../lib/navigation";
+import { WATCH_LINKS, LIBRARY_LINKS, type NavLinkItem } from "../lib/navigation";
+import { ALIAS_UPDATED_EVENT, getStoredUserAlias, type UserAliasProfile } from "../lib/userAlias";
 import LiveSearch from "./LiveSearch";
 import MobileSearchModal from "./MobileSearchModal";
 import {
   Home,
   Bookmark,
-  PlayCircle,
   Sparkles,
   Film,
   LogOut,
@@ -76,12 +76,19 @@ export default function Sidebar() {
   const router = useRouter();
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [aliasProfile, setAliasProfile] = useState<UserAliasProfile | null>(null);
 
   useEffect(() => {
+    const syncAlias = () => setAliasProfile(getStoredUserAlias());
+    syncAlias();
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
     });
-    return () => unsubscribe();
+    window.addEventListener(ALIAS_UPDATED_EVENT, syncAlias);
+    return () => {
+      unsubscribe();
+      window.removeEventListener(ALIAS_UPDATED_EVENT, syncAlias);
+    };
   }, []);
 
   const handleSignOut = async () => {
@@ -101,12 +108,13 @@ export default function Sidebar() {
       <aside className="w-64 2xl:w-72 h-screen fixed left-0 top-0 border-r border-white/5 bg-black/40 backdrop-blur-3xl p-6 hidden md:flex flex-col z-50">
         {/* Brand Header */}
         <Link href="/" className="flex items-center gap-3 mb-6 text-white font-black text-2xl tracking-tighter group">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500 to-rose-500 flex items-center justify-center shadow-[0_0_20px_rgba(168,85,247,0.5)] group-hover:scale-105 transition-transform">
-            <PlayCircle className="w-5 h-5 text-white" fill="white" />
+          <div className="w-9 h-9 rounded-xl overflow-hidden border border-cyan-400/30 bg-[#0d1017] shadow-[0_0_20px_rgba(34,211,238,0.3)] group-hover:scale-105 transition-transform shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/cinenexus-icon.png" alt="CineNexus" className="w-full h-full object-cover" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="bg-gradient-to-r from-white via-neutral-100 to-neutral-300 bg-clip-text text-transparent font-black tracking-tight">CineNexus</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 font-black">AI</span>
+            <span className="bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent font-black tracking-tight">CineNexus</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-cyan-500/20 to-pink-500/20 text-cyan-300 border border-cyan-400/40 font-black">AI</span>
           </div>
         </Link>
 
@@ -117,18 +125,11 @@ export default function Sidebar() {
 
           <SidebarSection title="Watch" links={WATCH_LINKS} pathname={pathname} />
           <SidebarSection
-            title="Discover & AI"
-            links={DISCOVER_LINKS}
-            pathname={pathname}
-            accentClass="bg-amber-500/20 border-amber-500/30"
-            tagClass="text-amber-300"
-          />
-          <SidebarSection
             title="My Library"
             links={LIBRARY_LINKS}
             pathname={pathname}
-            accentClass="bg-rose-500/20 border-rose-500/30"
-            tagClass="text-rose-300"
+            accentClass="bg-cyan-500/20 border-cyan-400/30"
+            tagClass="text-cyan-300"
           />
         </nav>
 
@@ -136,11 +137,25 @@ export default function Sidebar() {
         <div className="mt-4 pt-4 border-t border-white/10">
           {user ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-                <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="text-[11px] text-neutral-200 font-semibold truncate">
-                  {user.email || user.displayName || "Signed In"}
-                </span>
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+                {aliasProfile?.avatar ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={aliasProfile.avatar}
+                    alt={aliasProfile.characterName}
+                    className="w-7 h-7 rounded-lg object-cover border border-cyan-400/40 shrink-0"
+                  />
+                ) : (
+                  <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11px] text-white font-bold truncate">
+                    {aliasProfile?.callName || user.displayName || user.email?.split("@")[0] || "Signed In"}
+                  </p>
+                  <p className="text-[10px] text-cyan-300 font-mono truncate">
+                    {aliasProfile?.handle || user.email}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

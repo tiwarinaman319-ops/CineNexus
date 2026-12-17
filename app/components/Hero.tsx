@@ -16,7 +16,7 @@ import {
 import LiveSearch from "./LiveSearch";
 import MediaPoster from "./MediaPoster";
 
-interface FeaturedHeroItem {
+export interface FeaturedHeroItem {
   id: string | number;
   title: string;
   tagline: string;
@@ -99,22 +99,6 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
     durationOrEpisodes: "3 Seasons • Complete Saga"
   },
   {
-    id: "in-rrr",
-    title: "RRR: Rise Roar Revolt",
-    tagline: "Fire and Water Clash in British India.",
-    overview: "A fearless revolutionary and an officer in the British force, who once shared a deep friendship, decide to join forces to wage an epic war against British tyranny.",
-    backdropImage: "",
-    posterImage: "https://image.tmdb.org/t/p/w780/nEufeZlyAOLqO2brrs0yeMu1Q2P.jpg",
-    href: "/media/in-rrr",
-    type: "movie",
-    rating: "8.1",
-    year: "2022",
-    genres: ["Action", "Drama", "Adventure"],
-    badge: "Golden Globe & Oscar Winner",
-    quality: "4K Dolby Vision",
-    durationOrEpisodes: "3h 7min • High Octane"
-  },
-  {
     id: "us-breaking-bad",
     title: "Breaking Bad",
     tagline: "All Hail the King.",
@@ -132,7 +116,15 @@ const FEATURED_HERO_ITEMS: FeaturedHeroItem[] = [
   }
 ];
 
-export default function Hero() {
+export default function Hero({
+  featuredItems,
+}: {
+  featuredItems?: FeaturedHeroItem[];
+}) {
+  const slides =
+    featuredItems && featuredItems.length > 0
+      ? featuredItems
+      : FEATURED_HERO_ITEMS;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
@@ -140,21 +132,21 @@ export default function Hero() {
   useEffect(() => {
     if (isPaused) return;
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % FEATURED_HERO_ITEMS.length);
+      setCurrentIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => clearInterval(interval);
-  }, [isPaused]);
+  }, [isPaused, slides.length]);
 
-  const currentItem = FEATURED_HERO_ITEMS[currentIndex];
+  const currentItem = slides[currentIndex % slides.length];
 
   const handlePrev = () => {
     setCurrentIndex((prev) =>
-      prev === 0 ? FEATURED_HERO_ITEMS.length - 1 : prev - 1
+      prev === 0 ? slides.length - 1 : prev - 1
     );
   };
 
   const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % FEATURED_HERO_ITEMS.length);
+    setCurrentIndex((prev) => (prev + 1) % slides.length);
   };
 
   return (
@@ -212,9 +204,9 @@ export default function Hero() {
 
         {/* Flixer-like Slide Counter Indicator */}
         <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-neutral-400 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10 backdrop-blur-md">
-          <span className="text-white font-black">{currentIndex + 1}</span>
+          <span className="text-white font-black">{(currentIndex % slides.length) + 1}</span>
           <span>/</span>
-          <span>{FEATURED_HERO_ITEMS.length}</span>
+          <span>{slides.length}</span>
         </div>
       </div>
 
@@ -279,7 +271,7 @@ export default function Hero() {
               {/* Flixer-Style Action Buttons */}
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
                 <Link
-                  href={currentItem.href}
+                  href={`/watch/${currentItem.type === "anime" ? "anime" : "media"}/${currentItem.id}`}
                   className="px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white font-black text-sm md:text-base flex items-center gap-2.5 transition-all shadow-[0_0_35px_rgba(236,72,153,0.5)] hover:scale-105 active:scale-95"
                 >
                   <Play className="w-5 h-5 fill-white" />
@@ -291,7 +283,7 @@ export default function Hero() {
                   className="px-4 sm:px-5 py-3 sm:py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm md:text-base flex items-center gap-2 transition-all backdrop-blur-md hover:border-white/30"
                 >
                   <Info className="w-4 h-4 text-neutral-300" />
-                  <span>Overview &amp; Servers</span>
+                  <span>Overview &amp; Info</span>
                 </Link>
 
                 <Link
@@ -309,7 +301,7 @@ export default function Hero() {
 
         {/* Desktop & Smart TV Floating Poster Card */}
         <Link
-          href={currentItem.href}
+          href={`/watch/${currentItem.type === "anime" ? "anime" : "media"}/${currentItem.id}`}
           aria-label={`Watch ${currentItem.title}`}
           className="hidden lg:block w-56 xl:w-64 shrink-0 aspect-[2/3] rounded-3xl overflow-hidden border border-white/15 bg-neutral-900 shadow-[0_25px_70px_rgba(0,0,0,0.85)] hover:border-purple-400/60 hover:scale-[1.03] transition-all duration-500 relative group"
         >
@@ -370,9 +362,6 @@ export default function Hero() {
             <Link href="/media/us-breaking-bad" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-rose-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
               Breaking Bad
             </Link>
-            <Link href="/media/in-rrr" className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-emerald-600/20 text-neutral-300 hover:text-white border border-white/5 text-[11px] transition-colors">
-              RRR
-            </Link>
           </div>
         </div>
 
@@ -405,23 +394,24 @@ export default function Hero() {
             </button>
 
             <div className="flex items-center gap-2">
-              {FEATURED_HERO_ITEMS.map((item, idx) => {
-                const isActive = currentIndex === idx;
+              {slides.map((item, idx) => {
+                const isActive = (currentIndex % slides.length) === idx;
                 return (
                   <button
                     key={item.id}
                     onClick={() => setCurrentIndex(idx)}
                     aria-label={`Select slide: ${item.title}`}
-                    className={`relative rounded-xl overflow-hidden transition-all duration-300 shrink-0 text-left border ${
+                    className={`relative rounded-xl overflow-hidden transition-all duration-300 shrink-0 text-left border cursor-pointer ${
                       isActive
-                        ? "w-28 sm:w-36 h-12 border-purple-500 ring-2 ring-purple-500/50 shadow-lg shadow-purple-500/30 scale-105"
+                        ? "w-28 sm:w-36 h-12 border-cyan-400 ring-2 ring-cyan-400/50 shadow-lg shadow-cyan-500/30 scale-105"
                         : "w-10 sm:w-12 h-12 border-white/10 opacity-50 hover:opacity-100 hover:border-white/30"
                     }`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <MediaPoster
                       src={item.backdropImage || item.posterImage}
                       alt={item.title}
+                      title={item.title}
+                      mediaType={item.type}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/50" />

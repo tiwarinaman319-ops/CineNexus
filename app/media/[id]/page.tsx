@@ -181,38 +181,6 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
               tone={media.tone}
             />
 
-            {/* Self-Dependent Direct In-Site Video Stream Player (CineJoy, Flixer, VidSrc, EmbedSU) */}
-            <div className="mb-10 p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 max-w-3xl backdrop-blur-xl shadow-2xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
-                <div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-black uppercase tracking-wider mb-2">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>CineJoy &amp; Flixer Multi-Server Engine</span>
-                  </div>
-                  <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-2.5">
-                    <Play className="w-6 h-6 text-purple-400 fill-purple-400" />
-                    <span>Watch Full {media.mediaType === "tv" ? "Episodes" : "Movie"} Online</span>
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-xs font-bold text-emerald-400">100% Free • In-Site Player</span>
-                </div>
-              </div>
-
-              <OmniStreamPlayer
-                title={media.title}
-                mediaType={media.mediaType}
-                tmdbId={media.tmdbId || media.id}
-                youtubeId={media.youtubeFullVideoId || media.trailerYoutubeId}
-                totalEpisodes={media.episodesCount || 12}
-                totalSeasons={media.seasonsCount || 1}
-                episodesPerSeason={media.episodesPerSeason}
-                bannerImage={media.backdropImage || media.posterImage}
-                category={media.countryName}
-              />
-            </div>
-
             {/* WHERE TO STREAM SECTION (FREE & PAID STREAMING SITES) */}
             <div className="mb-10 p-6 rounded-3xl bg-neutral-900/80 border border-white/10 max-w-3xl backdrop-blur-xl shadow-2xl">
               <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
@@ -459,6 +427,38 @@ export default async function MediaPage({ params }: { params: Promise<{ id: stri
             )}
 
           </div>
+        </div>
+
+        {/* Full-Width In-Site Video Stream Player */}
+        <div className="mt-10 p-6 md:p-8 rounded-3xl bg-neutral-900/80 border border-white/10 backdrop-blur-xl shadow-2xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/10">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-black uppercase tracking-wider mb-2">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>CineJoy &amp; Flixer Multi-Server Engine</span>
+              </div>
+              <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-2.5">
+                <Play className="w-6 h-6 text-purple-400 fill-purple-400" />
+                <span>Watch Full {media.mediaType === "tv" ? "Episodes" : "Movie"} Online</span>
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-xs font-bold text-emerald-400">100% Free • In-Site Player</span>
+            </div>
+          </div>
+
+          <OmniStreamPlayer
+            title={media.title}
+            mediaType={media.mediaType}
+            tmdbId={media.tmdbId || media.id}
+            youtubeId={media.youtubeFullVideoId || media.trailerYoutubeId}
+            totalEpisodes={media.episodesCount || 12}
+            totalSeasons={media.seasonsCount || 1}
+            episodesPerSeason={media.episodesPerSeason}
+            bannerImage={media.backdropImage || media.posterImage}
+            category={media.countryName}
+          />
         </div>
       </div>
     </main>

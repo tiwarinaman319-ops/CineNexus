@@ -6,6 +6,9 @@ import {
   parseQueryIntent,
   runSearchRecommender,
   RecommendationItem,
+  expandQueryAliases,
+  getSearchBoost,
+  recordSearchQuery,
 } from "../lib/agents";
 import AnimeGrid from "../components/AnimeGrid";
 import Link from "next/link";
@@ -71,9 +74,24 @@ export default async function SearchPage({
 }) {
   const resolvedParams = await searchParams;
   const q = typeof resolvedParams.q === "string" ? resolvedParams.q.trim() : "";
-  const tab = typeof resolvedParams.tab === "string" ? resolvedParams.tab.trim() : "all";
+  const rawTab = typeof resolvedParams.tab === "string" ? resolvedParams.tab.trim().toLowerCase() : "all";
+  const tab =
+    rawTab === "anime" || rawTab === "movie" || rawTab === "series" || rawTab === "global"
+      ? rawTab
+      : "all";
 
-  const intent = q ? parseQueryIntent(q) : null;
+  if (q) {
+    recordSearchQuery(q, tab === "anime" ? "anime" : tab === "movie" ? "movie" : tab === "series" ? "tv" : undefined);
+  }
+
+  const baseIntent = q ? parseQueryIntent(q) : null;
+  const strictMediaType =
+    tab === "anime" ? "anime" : tab === "movie" ? "movie" : tab === "series" ? "tv" : null;
+  const intent =
+    baseIntent && strictMediaType
+      ? { ...baseIntent, mediaTypes: [strictMediaType] as ("anime" | "movie" | "tv")[] }
+      : baseIntent;
+
   const shouldRecommend = Boolean(
     intent &&
     (intent.isRecommendation ||
@@ -81,16 +99,44 @@ export default async function SearchPage({
       (intent.genres.length > 0 && intent.keywords.length >= 2) ||
       intent.keywords.length >= 3)
   );
-  const catalogQuery = intent?.cleanSearchTerm || q;
+  const rawCatalogQuery = intent?.cleanSearchTerm || q;
+  const aliasVariants = rawCatalogQuery ? expandQueryAliases(rawCatalogQuery) : [];
+  const catalogQuery = aliasVariants[1] || aliasVariants[0] || rawCatalogQuery;
+
+  const fetchAnime = Boolean(q) && (tab === "all" || tab === "anime");
+  const fetchGlobal = Boolean(q) && (tab === "all" || tab === "movie" || tab === "series" || tab === "global");
 
   // Fetch AniList, Global media, and AI recommendations in parallel when query is provided
-  const [animeResults, globalResults, recommendations] = await Promise.all([
-    q ? searchAnime(catalogQuery).catch(() => []) : Promise.resolve([]),
-    q ? searchGlobalMedia(catalogQuery).catch(() => []) : Promise.resolve([]),
+  const [rawAnimeResults, rawGlobalResults, rawRecommendations] = await Promise.all([
+    fetchAnime ? searchAnime(catalogQuery).catch(() => []) : Promise.resolve([]),
+    fetchGlobal ? searchGlobalMedia(catalogQuery).catch(() => []) : Promise.resolve([]),
     shouldRecommend && intent
       ? runSearchRecommender(intent).catch(() => [] as RecommendationItem[])
       : Promise.resolve([] as RecommendationItem[]),
   ]);
+
+  const animeResults = [...(rawAnimeResults || [])].sort((a, b) => {
+    const aTitle = a.title?.english || a.title?.romaji || "";
+    const bTitle = b.title?.english || b.title?.romaji || "";
+    return getSearchBoost(q, bTitle, b.genres) - getSearchBoost(q, aTitle, a.genres);
+  });
+
+  const filteredGlobal = (rawGlobalResults || []).filter((item) => {
+    if (tab === "movie") return item.mediaType !== "tv";
+    if (tab === "series") return item.mediaType === "tv";
+    return true;
+  });
+
+  const globalResults = [...filteredGlobal].sort(
+    (a, b) => getSearchBoost(q, b.title, b.genres) - getSearchBoost(q, a.title, a.genres)
+  );
+
+  const movieCount = globalResults.filter((i) => i.mediaType !== "tv").length;
+  const seriesCount = globalResults.filter((i) => i.mediaType === "tv").length;
+
+  const recommendations = strictMediaType
+    ? (rawRecommendations || []).filter((rec) => rec.mediaType === strictMediaType)
+    : rawRecommendations || [];
 
   const hasAnime = animeResults && animeResults.length > 0;
   const hasGlobal = globalResults && globalResults.length > 0;
@@ -660,7 +706,7 @@ export default async function SearchPage({
               </div>
 
               {/* View Switcher Tabs */}
-              <div className="bg-neutral-900/90 p-1 rounded-2xl border border-white/10 flex items-center gap-1 backdrop-blur-xl shrink-0">
+              <div className="bg-neutral-900/90 p-1 rounded-2xl border border-white/10 flex flex-wrap items-center gap-1 backdrop-blur-xl shrink-0">
                 <Link
                   href={`/search?q=${encodeURIComponent(q)}&tab=all`}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "all" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
@@ -673,14 +719,21 @@ export default async function SearchPage({
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "anime" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
                     }`}
                 >
-                  🎌 Anime &amp; Cartoons ({animeResults.length})
+                  🎌 Anime ({animeResults.length})
                 </Link>
                 <Link
-                  href={`/search?q=${encodeURIComponent(q)}&tab=global`}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "global" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
+                  href={`/search?q=${encodeURIComponent(q)}&tab=movie`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "movie" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
                     }`}
                 >
-                  🌍 Global Cinema ({globalResults.length})
+                  🎬 Movies ({movieCount})
+                </Link>
+                <Link
+                  href={`/search?q=${encodeURIComponent(q)}&tab=series`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "series" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
+                    }`}
+                >
+                  📺 Series ({seriesCount})
                 </Link>
               </div>
             </div>
@@ -706,7 +759,7 @@ export default async function SearchPage({
         )}
 
         {/* Section 2: Global Cinema & Series (Hollywood, Bollywood, K-Drama, C-Drama, German) */}
-        {q && (tab === "all" || tab === "global") && hasGlobal && (
+        {q && (tab === "all" || tab === "movie" || tab === "series" || tab === "global") && hasGlobal && (
           <div className="mb-14">
             <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-3">
               <h2 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">

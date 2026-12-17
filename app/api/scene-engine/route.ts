@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { withCoalescedCache } from '@/app/lib/requestCache';
+import { checkRateLimit, getClientIp } from '@/app/lib/rateLimit';
 
 const SCENE_ENGINE_CACHE_TTL_MS = 600_000;
+const SCENE_ENGINE_RATE_LIMIT = 40;
+const SCENE_ENGINE_WINDOW_MS = 60_000;
 
 interface AniListMediaItem {
   id: number;
@@ -955,18 +958,35 @@ function calculateMatchScore(item: SceneKnowledgeItem, queryText: string): numbe
 }
 
 export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
-    }
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(`scene-engine:${ip}`, SCENE_ENGINE_RATE_LIMIT, SCENE_ENGINE_WINDOW_MS);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
 
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  }
+
+  const reqBody = body as Record<string, unknown>;
+
+  try {
     const toSafeStr = (v: unknown) => (typeof v === "string" ? v.slice(0, 200).trim() : "");
-    const query = toSafeStr(body.query);
-    const characterVisuals = toSafeStr(body.characterVisuals);
-    const sceneAction = toSafeStr(body.sceneAction);
-    const quote = toSafeStr(body.quote);
-    const genre = toSafeStr(body.genre);
+    const query = toSafeStr(reqBody.query);
+    const characterVisuals = toSafeStr(reqBody.characterVisuals);
+    const sceneAction = toSafeStr(reqBody.sceneAction);
+    const quote = toSafeStr(reqBody.quote);
+    const genre = toSafeStr(reqBody.genre);
 
     // Combine all fields into a rich descriptive query
     const combinedQuery = [query, characterVisuals, sceneAction, quote, genre]
@@ -1021,8 +1041,10 @@ export async function POST(req: Request) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ query: aniListQuery, variables: { id: item.anilistId } }),
+            signal: AbortSignal.timeout(4500),
             next: { revalidate: 3600 }
           });
+          if (!aniRes.ok) throw new Error(`AniList HTTP ${aniRes.status}`);
           const aniData = await aniRes.json();
           const media = aniData?.data?.Media;
 
@@ -1119,8 +1141,10 @@ export async function POST(req: Request) {
       const charRes = await fetch("https://graphql.anilist.co", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: characterSearchQuery, variables: { search: searchCandidate } })
+        body: JSON.stringify({ query: characterSearchQuery, variables: { search: searchCandidate } }),
+        signal: AbortSignal.timeout(4500)
       });
+      if (!charRes.ok) throw new Error(`AniList HTTP ${charRes.status}`);
       const charData = await charRes.json();
       const characters = charData?.data?.Page?.characters || [];
 
@@ -1183,8 +1207,10 @@ export async function POST(req: Request) {
         const mediaRes = await fetch("https://graphql.anilist.co", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: mediaQuery, variables: { search: searchCandidate } })
+          body: JSON.stringify({ query: mediaQuery, variables: { search: searchCandidate } }),
+          signal: AbortSignal.timeout(4500)
         });
+        if (!mediaRes.ok) throw new Error(`AniList HTTP ${mediaRes.status}`);
         const mediaData = await mediaRes.json();
         const mediaList = mediaData?.data?.Page?.media || [];
 

@@ -7,19 +7,22 @@ import { SPORTS_SERVERS, SCORE_CENTERS } from "../lib/agents";
 import LiveCricketScores from "../components/LiveCricketScores";
 
 export default function SportsPage() {
-  const [selectedServer, setSelectedServer] = useState<string>(SPORTS_SERVERS[1].id);
+  const [selectedServer, setSelectedServer] = useState<string>(
+    SPORTS_SERVERS[1]?.id || SPORTS_SERVERS[0]?.id || ""
+  );
   const [reloadKey, setReloadKey] = useState<number>(0);
   const [shieldActive, setShieldActive] = useState<boolean>(true);
 
-  // Warn before any external iframe script tries to redirect the main tab away
+  // Warn before any external iframe script tries to redirect the main tab away when sandbox shield is off
   useEffect(() => {
+    if (shieldActive) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
+  }, [shieldActive]);
 
   const currentServer =
     SPORTS_SERVERS.find((s) => s.id === selectedServer) || SPORTS_SERVERS[0];

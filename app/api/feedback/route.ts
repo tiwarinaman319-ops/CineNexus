@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { recordFeedbackSignal, getLearningSnapshot } from "@/app/lib/agents";
+import {
+  recordFeedbackSignal,
+  getLearningSnapshot,
+  getLearningVersion,
+  MediaKind,
+} from "@/app/lib/agents";
 import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
 
 const FEEDBACK_GET_LIMIT = 60;
@@ -13,6 +18,15 @@ function sanitizeText(value: unknown, maxLength: number): string | undefined {
     .trim()
     .slice(0, maxLength);
   return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeMediaType(value: unknown): MediaKind | undefined {
+  if (typeof value !== "string") return undefined;
+  const lower = value.toLowerCase().trim();
+  if (lower === "anime") return "anime";
+  if (lower === "movie") return "movie";
+  if (lower === "tv" || lower === "series") return "tv";
+  return undefined;
 }
 
 export async function GET(req: Request) {
@@ -59,6 +73,7 @@ export async function POST(req: Request) {
     if (payload.type === "search_click") {
       const query = sanitizeText(payload.query, 120);
       const title = sanitizeText(payload.title, 140);
+      const mediaType = sanitizeMediaType(payload.mediaType);
       if (!query || !title) {
         return NextResponse.json({ error: "Invalid search_click payload" }, { status: 400 });
       }
@@ -66,6 +81,33 @@ export async function POST(req: Request) {
         type: "search_click",
         query,
         title,
+        mediaType,
+      });
+    } else if (payload.type === "result_feedback") {
+      const query = sanitizeText(payload.query, 120) || "";
+      const title = sanitizeText(payload.title, 140);
+      const vote = payload.vote === "up" || payload.vote === "down" ? payload.vote : undefined;
+      const mediaType = sanitizeMediaType(payload.mediaType);
+      if (!title || !vote) {
+        return NextResponse.json({ error: "Invalid result_feedback payload" }, { status: 400 });
+      }
+      recordFeedbackSignal({
+        type: "result_feedback",
+        query,
+        title,
+        vote,
+        mediaType,
+      });
+    } else if (payload.type === "search_query") {
+      const query = sanitizeText(payload.query, 120);
+      const mediaType = sanitizeMediaType(payload.mediaType);
+      if (!query) {
+        return NextResponse.json({ error: "Invalid search_query payload" }, { status: 400 });
+      }
+      recordFeedbackSignal({
+        type: "search_query",
+        query,
+        mediaType,
       });
     } else if (payload.type === "server_success") {
       const serverId = sanitizeText(payload.serverId, 40);
@@ -93,7 +135,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unsupported feedback signal type" }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, version: getLearningVersion() });
   } catch {
     return NextResponse.json({ error: "Failed to record feedback" }, { status: 500 });
   }

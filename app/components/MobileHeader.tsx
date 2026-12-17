@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { PlayCircle, Search, LogOut, Menu, X, Trophy } from "lucide-react";
+import { Search, LogOut, Menu, X, Trophy } from "lucide-react";
 import { signOut } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { WATCH_LINKS, DISCOVER_LINKS, LIBRARY_LINKS } from "../lib/navigation";
@@ -35,14 +35,15 @@ export default function MobileHeader() {
     <>
       <header className="md:hidden fixed top-0 left-0 right-0 z-40 bg-[#06070a]/95 backdrop-blur-2xl border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 flex items-center justify-between shadow-xl">
         <Link href="/" className="flex items-center gap-2 text-white font-black text-lg tracking-tight min-h-[40px]">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-500 to-rose-500 flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.5)]">
-            <PlayCircle className="w-4 h-4 text-white" fill="white" />
+          <div className="w-8 h-8 rounded-lg overflow-hidden border border-cyan-400/30 bg-[#0d1017] shadow-[0_0_15px_rgba(34,211,238,0.3)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/cinenexus-icon.png" alt="CineNexus" className="w-full h-full object-cover" />
           </div>
           <div className="flex items-center gap-1">
-            <span className="bg-gradient-to-r from-white to-neutral-300 bg-clip-text text-transparent font-black">
+            <span className="bg-gradient-to-r from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent font-black">
               CineNexus
             </span>
-            <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-black">
+            <span className="text-[9px] px-1 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-black">
               AI
             </span>
           </div>

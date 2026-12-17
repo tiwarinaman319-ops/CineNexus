@@ -141,7 +141,11 @@ export default function WatchlistPage() {
           <div className="flex items-center gap-3">
             <span className="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-neutral-300 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              {user ? `Synced with ${user.email || "Account"}` : "Guest Mode (Local Storage Active)"}
+              {user
+                ? storageSource === "cloud"
+                  ? `Synced with ${user.email || "Account"}`
+                  : "Local Fallback Active"
+                : "Guest Mode (Local Storage Active)"}
             </span>
 
             {!user && (
@@ -202,14 +206,25 @@ export default function WatchlistPage() {
                 {watchlist.length} {watchlist.length === 1 ? "Title" : "Titles"} In Your Queue
               </span>
               <button
-                onClick={() => {
-                  if (confirm("Are you sure you want to clear your local watchlist?")) {
+                onClick={async () => {
+                  if (confirm("Are you sure you want to clear your watchlist?")) {
+                    if (user && storageSource === "cloud") {
+                      try {
+                        await Promise.all(
+                          watchlist.map((item) =>
+                            deleteDoc(doc(db, "users", user.uid, "watchlist", item.animeId))
+                          )
+                        );
+                      } catch (err) {
+                        console.warn("Failed to clear Firestore watchlist:", err);
+                      }
+                    }
                     localStorage.removeItem("anime_watchlist");
                     setWatchlist([]);
                     window.dispatchEvent(new Event("watchlist-updated"));
                   }
                 }}
-                className="text-xs text-neutral-500 hover:text-red-400 transition-colors"
+                className="text-xs text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
               >
                 Clear All
               </button>

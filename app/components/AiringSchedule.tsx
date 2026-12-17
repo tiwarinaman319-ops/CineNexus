@@ -22,13 +22,13 @@ export default function AiringSchedule({ schedule }: { schedule: ScheduleItem[] 
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {schedule.map((item) => {
+        {schedule.map((item, idx) => {
           // Convert unix timestamp to local time
           const date = new Date(item.airingAt * 1000);
           const timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
           return (
-            <Link key={item.media.id} href={`/anime/${item.media.id}`}>
+            <Link key={`${item.media.id}-${item.episode}-${item.airingAt}-${idx}`} href={`/anime/${item.media.id}`}>
               <div className="flex gap-4 p-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all group">
                 <div className="w-20 h-28 shrink-0 rounded-xl overflow-hidden relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

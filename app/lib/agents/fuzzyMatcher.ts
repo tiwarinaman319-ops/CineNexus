@@ -4,16 +4,25 @@
  */
 
 const INTENT_VOCABULARY: string[] = [
-  // Media types
+  // Media types & formats
   "movie",
   "movies",
   "film",
+  "films",
+  "cinema",
   "anime",
   "animes",
+  "animation",
+  "cartoon",
+  "cartoons",
   "series",
   "kdrama",
+  "cdrama",
   "donghua",
-  // Genres
+  "sitcom",
+  "miniseries",
+  "documentary",
+  // Genres & subgenres
   "psychological",
   "thriller",
   "mystery",
@@ -28,7 +37,19 @@ const INTENT_VOCABULARY: string[] = [
   "crime",
   "adventure",
   "suspense",
-  // Themes & recommendation cues
+  "supernatural",
+  "isekai",
+  "shonen",
+  "seinen",
+  "mecha",
+  "cyberpunk",
+  "dystopian",
+  "sports",
+  "historical",
+  "family",
+  "biopic",
+  "musical",
+  // Moods, themes & recommendation cues
   "recommend",
   "suggest",
   "unexpected",
@@ -44,6 +65,28 @@ const INTENT_VOCABULARY: string[] = [
   "underdog",
   "anti-hero",
   "explain",
+  "wholesome",
+  "feel-good",
+  "cozy",
+  "emotional",
+  "heartbreaking",
+  "intense",
+  "gripping",
+  "gritty",
+  "nostalgic",
+  "motivational",
+  "inspirational",
+  "hilarious",
+  "lighthearted",
+  "cerebral",
+  "korean",
+  "japanese",
+  "indian",
+  "bollywood",
+  "hollywood",
+  "chinese",
+  "german",
+  "spanish",
 ];
 
 function buildBigrams(text: string): Map<string, number> {
@@ -297,4 +340,95 @@ export function normalizeMisspelledQuery(query: string): {
     normalized: corrected.join(" "),
     hadCorrections,
   };
+}
+
+const TITLE_ALIAS_MAP: Record<string, string[]> = {
+  aot: ["Attack on Titan"],
+  snk: ["Attack on Titan", "Shingeki no Kyojin"],
+  "shingeki no kyojin": ["Attack on Titan"],
+  jjk: ["Jujutsu Kaisen"],
+  mha: ["My Hero Academia"],
+  bnha: ["My Hero Academia", "Boku no Hero Academia"],
+  kny: ["Demon Slayer", "Kimetsu no Yaiba"],
+  ds: ["Demon Slayer"],
+  "kimetsu no yaiba": ["Demon Slayer"],
+  fmab: ["Fullmetal Alchemist: Brotherhood"],
+  fma: ["Fullmetal Alchemist: Brotherhood"],
+  opm: ["One Punch Man"],
+  dbz: ["Dragon Ball Z"],
+  dbs: ["Dragon Ball Super"],
+  hxh: ["Hunter x Hunter"],
+  sao: ["Sword Art Online"],
+  csm: ["Chainsaw Man"],
+  tg: ["Tokyo Ghoul"],
+  rezero: ["Re:Zero"],
+  "re zero": ["Re:Zero"],
+  steinsgate: ["Steins;Gate"],
+  "steins gate": ["Steins;Gate"],
+  codegeass: ["Code Geass"],
+  deathnote: ["Death Note"],
+  onepiece: ["One Piece"],
+  sololeveling: ["Solo Leveling"],
+  kaguya: ["Kaguya-sama: Love is War"],
+  doremon: ["Doraemon"],
+  doramon: ["Doraemon"],
+  shinchan: ["Shin-chan"],
+  got: ["Game of Thrones"],
+  hotd: ["House of the Dragon"],
+  lotr: ["The Lord of the Rings"],
+  bb: ["Breaking Bad"],
+  bcs: ["Better Call Saul"],
+  strangerthings: ["Stranger Things"],
+  moneyheist: ["Money Heist", "La Casa de Papel"],
+  "la casa de papel": ["Money Heist"],
+  squidgame: ["Squid Game"],
+  "3idiots": ["3 Idiots"],
+  threeidiots: ["3 Idiots"],
+  pathan: ["Pathaan"],
+  javaan: ["Jawan"],
+  bahubali: ["Baahubali"],
+  kalki: ["Kalki 2898 AD"],
+  oppenhiemer: ["Oppenheimer"],
+  interstelar: ["Interstellar"],
+  incepton: ["Inception"],
+};
+
+/**
+ * Expands known abbreviations, alternate romanizations, and common title aliases
+ * into canonical query variants for multi-source search.
+ */
+export function expandQueryAliases(query: string): string[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const lower = trimmed.toLowerCase();
+  const compact = lower.replace(/[^a-z0-9]/g, "");
+  const variants = new Set<string>([trimmed]);
+
+  for (const key of [lower, compact]) {
+    const mapped = TITLE_ALIAS_MAP[key];
+    if (mapped) {
+      for (const alias of mapped) {
+        variants.add(alias);
+      }
+    }
+  }
+
+  // Also check if any known title is a close fuzzy match for typo tolerance
+  if (variants.size === 1 && trimmed.length >= 4 && trimmed.split(/\s+/).length <= 4) {
+    let bestTitle = "";
+    let bestSim = 0;
+    for (const known of KNOWN_VOICE_TITLES) {
+      const sim = computeVectorSimilarity(trimmed, known);
+      if (sim > bestSim) {
+        bestSim = sim;
+        bestTitle = known;
+      }
+    }
+    if (bestTitle && bestSim >= 0.76 && bestTitle.toLowerCase() !== lower) {
+      variants.add(bestTitle);
+    }
+  }
+
+  return Array.from(variants);
 }

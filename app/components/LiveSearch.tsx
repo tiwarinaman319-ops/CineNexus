@@ -10,12 +10,15 @@ import {
   Star,
   Play,
   ArrowRight,
-  Loader2
+  Loader2,
+  ThumbsUp,
+  ThumbsDown
 } from "lucide-react";
 import {
   InstantSearchResult,
   ParsedSearchIntent,
   RecommendationItem,
+  MediaTypeFilter,
 } from "../api/search/route";
 
 interface LiveSearchProps {
@@ -39,6 +42,31 @@ export default function LiveSearch({
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+  const [mediaTypeFilter, setMediaTypeFilter] = useState<MediaTypeFilter>("all");
+  const [votedTitles, setVotedTitles] = useState<Record<string, "up" | "down">>({});
+
+  const sendResultFeedback = (
+    e: React.MouseEvent,
+    title: string,
+    vote: "up" | "down",
+    mediaType: "anime" | "movie" | "tv"
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const key = `${mediaType}:${title.toLowerCase()}`;
+    setVotedTitles((prev) => ({ ...prev, [key]: vote }));
+    fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "result_feedback",
+        query: query.trim(),
+        title,
+        vote,
+        mediaType,
+      }),
+    }).catch(() => {});
+  };
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,9 +93,10 @@ export default function LiveSearch({
 
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
-          signal: controller.signal
-        });
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}&mediaType=${mediaTypeFilter}`,
+          { signal: controller.signal }
+        );
         if (res.ok) {
           const data = await res.json();
           setResults(data.results || []);
@@ -87,7 +116,7 @@ export default function LiveSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, mediaTypeFilter]);
 
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -212,8 +241,8 @@ export default function LiveSearch({
           className={`absolute left-0 right-0 z-50 mt-2 bg-[#0a0c13]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden transition-all animate-in fade-in slide-in-from-top-2 duration-200 ${isHero ? "max-h-[75vh]" : isModal ? "max-h-[65vh]" : "max-h-[70vh] w-[110%] -left-[5%]"
             }`}
         >
-          {/* Status Bar */}
-          <div className="px-4 py-2.5 bg-neutral-900/80 border-b border-white/10 flex items-center justify-between text-xs">
+          {/* Status Bar & Strict Media Type Filter */}
+          <div className="px-4 py-2 bg-neutral-900/80 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-neutral-300 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-purple-400" />
               {isLoading
@@ -222,11 +251,32 @@ export default function LiveSearch({
                   ? `AI Recommendations for "${query}"`
                   : `Instant Results for "${query}"`}
             </span>
-            <span className="text-[10px] text-neutral-500">
-              {recommendations.length > 0
-                ? `${recommendations.length} picks • ${results.length} matches`
-                : `${results.length} found`}
-            </span>
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "anime", label: "Anime" },
+                  { id: "movie", label: "Movies" },
+                  { id: "tv", label: "Series" },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => {
+                    setIsLoading(true);
+                    setMediaTypeFilter(pill.id);
+                  }}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
+                    mediaTypeFilter === pill.id
+                      ? "bg-purple-600 text-white"
+                      : "bg-white/5 text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Top Direct Info & YouTube Action Bar */}
@@ -351,6 +401,8 @@ export default function LiveSearch({
 
             {results.map((item, idx) => {
               const isSelected = selectedIndex === idx;
+              const voteKey = `${item.type}:${item.title.toLowerCase()}`;
+              const currentVote = votedTitles[voteKey];
               return (
                 <Link
                   key={`${item.id}-${idx}`}
@@ -363,6 +415,7 @@ export default function LiveSearch({
                         type: "search_click",
                         query: query.trim(),
                         title: item.title,
+                        mediaType: item.type,
                       }),
                     }).catch(() => { });
                     setIsOpen(false);
@@ -432,10 +485,36 @@ export default function LiveSearch({
                     )}
                   </div>
 
-                  {/* Direct Watch Indicator */}
-                  <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-[11px] font-bold text-purple-300 group-hover:bg-purple-600 group-hover:text-white transition-all">
-                    <Play className="w-3 h-3 fill-current" />
-                    <span className="hidden sm:inline">Watch Free</span>
+                  {/* Thumbs Feedback + Direct Watch Indicator */}
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label={`Thumbs up ${item.title}`}
+                      onClick={(e) => sendResultFeedback(e, item.title, "up", item.type)}
+                      className={`p-1.5 rounded-lg border transition-colors ${
+                        currentVote === "up"
+                          ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-300"
+                          : "bg-white/5 border-white/10 text-neutral-400 hover:text-emerald-300 hover:border-emerald-400/40"
+                      }`}
+                    >
+                      <ThumbsUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Thumbs down ${item.title}`}
+                      onClick={(e) => sendResultFeedback(e, item.title, "down", item.type)}
+                      className={`p-1.5 rounded-lg border transition-colors ${
+                        currentVote === "down"
+                          ? "bg-rose-500/25 border-rose-400/50 text-rose-300"
+                          : "bg-white/5 border-white/10 text-neutral-400 hover:text-rose-300 hover:border-rose-400/40"
+                      }`}
+                    >
+                      <ThumbsDown className="w-3 h-3" />
+                    </button>
+                    <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-[11px] font-bold text-purple-300 group-hover:bg-purple-600 group-hover:text-white transition-all">
+                      <Play className="w-3 h-3 fill-current" />
+                      <span className="hidden sm:inline">Watch Free</span>
+                    </div>
                   </div>
                 </Link>
               );

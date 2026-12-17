@@ -12,7 +12,10 @@ body {
 }
 
 body {
-  background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(139, 92, 246, 0.1), transparent 70%);
+  background-color: #07090f;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 25% 0%, rgba(34, 211, 238, 0.12), transparent 65%),
+    radial-gradient(ellipse 75% 45% at 80% 0%, rgba(236, 72, 153, 0.1), transparent 65%);
   background-attachment: fixed;
 }
 
@@ -36,9 +39,9 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #c084fc;
+  outline: 3px solid #22d3ee;
   outline-offset: 3px;
-  box-shadow: 0 0 0 6px rgba(168, 85, 247, 0.25);
+  box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.22);
 }
 
 /* 10-foot Smart TV scaling on 1080p/4K TV viewports */
@@ -69,7 +72,7 @@ textarea:focus-visible,
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a855f7; /* Purple hover */
+  background: linear-gradient(180deg, #22d3ee, #ec4899);
 }
 
 /* Cinematic Film Grain Overlay */

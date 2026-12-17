@@ -53,18 +53,22 @@ const MEDIA_TYPE_RULES: Array<{
 }> = [
   {
     type: "movie",
-    patterns: [/\bmovies?\b/i, /\bfilms?\b/i, /\bcinema\b/i],
+    patterns: [/\bmovies?\b/i, /\bfilms?\b/i, /\bcinema\b/i, /\bflicks?\b/i],
   },
   {
     type: "anime",
-    patterns: [/\banimes?\b/i, /\bdonghua\b/i],
+    patterns: [/\banimes?\b/i, /\bdonghua\b/i, /\bcartoons?\b/i, /\bisekai\b/i, /\bshonen\b/i, /\bseinen\b/i],
   },
   {
     type: "tv",
     patterns: [
       /\bweb\s+series\b/i,
       /\bk-?dramas?\b/i,
+      /\bc-?dramas?\b/i,
       /\btv\s+shows?\b/i,
+      /\bsitcoms?\b/i,
+      /\bmini-?series\b/i,
+      /\blimited\s+series\b/i,
       /\btv\b/i,
       /\bseries\b/i,
       /\bshows?\b/i,
@@ -73,19 +77,24 @@ const MEDIA_TYPE_RULES: Array<{
 ];
 
 const GENRE_RULES: Array<{ label: string; patterns: RegExp[] }> = [
-  { label: "Psychological", patterns: [/\bpsychological\b/i] },
-  { label: "Thriller", patterns: [/\bthrillers?\b/i] },
-  { label: "Mystery", patterns: [/\bmyster(?:y|ies)\b/i] },
-  { label: "Sci-Fi", patterns: [/\bsci[\s-]?fi\b/i, /\bscience\s+fiction\b/i] },
-  { label: "Horror", patterns: [/\bhorror\b/i] },
-  { label: "Action", patterns: [/\baction\b/i] },
-  { label: "Drama", patterns: [/\bdramas?\b/i] },
-  { label: "Romance", patterns: [/\bromance\b/i, /\bromantic\b/i, /\brom-?com\b/i] },
-  { label: "Comedy", patterns: [/\bcomed(?:y|ies)\b/i] },
-  { label: "Fantasy", patterns: [/\bfantasy\b/i] },
-  { label: "Crime", patterns: [/\bcrime\b/i] },
+  { label: "Psychological", patterns: [/\bpsychological\b/i, /\bcerebral\b/i] },
+  { label: "Thriller", patterns: [/\bthrillers?\b/i, /\bgripping\b/i] },
+  { label: "Mystery", patterns: [/\bmyster(?:y|ies)\b/i, /\bwhodunit\b/i] },
+  { label: "Sci-Fi", patterns: [/\bsci[\s-]?fi\b/i, /\bscience\s+fiction\b/i, /\bcyberpunk\b/i, /\bdystopian\b/i] },
+  { label: "Horror", patterns: [/\bhorror\b/i, /\bscary\b/i, /\bspooky\b/i] },
+  { label: "Action", patterns: [/\baction\b/i, /\bfights?\b/i, /\bcombat\b/i] },
+  { label: "Drama", patterns: [/\bdramas?\b/i, /\bemotional\b/i] },
+  { label: "Romance", patterns: [/\bromance\b/i, /\bromantic\b/i, /\brom-?com\b/i, /\blove\s+story\b/i] },
+  { label: "Comedy", patterns: [/\bcomed(?:y|ies)\b/i, /\bfunny\b/i, /\bhilarious\b/i, /\bsitcoms?\b/i, /\brom-?com\b/i] },
+  { label: "Fantasy", patterns: [/\bfantasy\b/i, /\bisekai\b/i, /\bmagic(?:al)?\b/i] },
+  { label: "Crime", patterns: [/\bcrime\b/i, /\bgangster\b/i, /\bmafia\b/i] },
   { label: "Adventure", patterns: [/\badventure\b/i] },
-  { label: "Suspense", patterns: [/\bsuspense(?:ful)?\b/i] },
+  { label: "Suspense", patterns: [/\bsuspense(?:ful)?\b/i, /\btense\b/i] },
+  { label: "Supernatural", patterns: [/\bsupernatural\b/i, /\bghosts?\b/i, /\bparanormal\b/i] },
+  { label: "Sports", patterns: [/\bsports?\b/i] },
+  { label: "Slice of Life", patterns: [/\bslice[\s-]+of[\s-]+life\b/i, /\bcozy\b/i, /\bchill\b/i] },
+  { label: "Family", patterns: [/\bfamily\b/i, /\bwholesome\b/i, /\bkids?\b/i] },
+  { label: "Historical", patterns: [/\bhistorical\b/i, /\bperiod\b/i, /\bwar\b/i] },
 ];
 
 const THEME_RULES: Array<{ label: string; patterns: RegExp[] }> = [
@@ -103,15 +112,27 @@ const THEME_RULES: Array<{ label: string; patterns: RegExp[] }> = [
     label: "time loop",
     patterns: [/\btime\s+loops?\b/i, /\btime\s+travel\b/i],
   },
-  { label: "revenge", patterns: [/\brevenge\b/i] },
+  { label: "revenge", patterns: [/\brevenge\b/i, /\bvengeance\b/i] },
   { label: "survival", patterns: [/\bsurvival\b/i] },
-  { label: "detective", patterns: [/\bdetectives?\b/i] },
-  { label: "dark", patterns: [/\bdark\b/i] },
-  { label: "heist", patterns: [/\bheists?\b/i] },
-  { label: "underdog", patterns: [/\bunderdog\b/i] },
+  { label: "detective", patterns: [/\bdetectives?\b/i, /\binvestigation\b/i] },
+  { label: "dark", patterns: [/\bdark\b/i, /\bgritty\b/i, /\bbleak\b/i] },
+  { label: "heist", patterns: [/\bheists?\b/i, /\brobbery\b/i] },
+  { label: "underdog", patterns: [/\bunderdog\b/i, /\bmotivational\b/i, /\binspirational\b/i] },
   { label: "anti-hero", patterns: [/\banti-?hero(?:es)?\b/i] },
-  { label: "fast paced", patterns: [/\bfast[-\s]+paced\b/i] },
+  { label: "fast paced", patterns: [/\bfast[-\s]+paced\b/i, /\bintense\b/i, /\baction[-\s]+packed\b/i] },
   { label: "slow burn", patterns: [/\bslow[-\s]+burn\b/i] },
+  {
+    label: "feel-good",
+    patterns: [/\bfeel[-\s]?good\b/i, /\bwholesome\b/i, /\buplifting\b/i, /\bcozy\b/i, /\blighthearted\b/i, /\bcomfort\b/i],
+  },
+  {
+    label: "emotional",
+    patterns: [/\bemotional\b/i, /\bsad\b/i, /\btearjerker\b/i, /\bheartbreaking\b/i, /\bcry\b/i],
+  },
+  {
+    label: "nostalgic",
+    patterns: [/\bnostalgic\b/i, /\bchildhood\b/i, /\bclassic\b/i],
+  },
 ];
 
 const FILLER_PHRASES: RegExp[] = [
