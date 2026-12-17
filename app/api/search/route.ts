@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { runMovieSearchAgent } from "@/app/lib/agents";
 import { withCoalescedCache } from "@/app/lib/requestCache";
-export type { InstantSearchResult } from "@/app/lib/agents";
+export type {
+  InstantSearchResult,
+  ParsedSearchIntent,
+  RecommendationItem,
+} from "@/app/lib/agents";
 
 const SEARCH_CACHE_TTL_MS = 120_000;
 const SEARCH_CACHE_HEADERS = {
@@ -14,14 +18,14 @@ export async function GET(request: Request) {
 
   if (!rawQuery) {
     return NextResponse.json(
-      { results: [] },
+      { results: [], recommendations: [], intent: null },
       { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } }
     );
   }
 
   if (rawQuery.length > 120) {
     return NextResponse.json(
-      { error: "Search query must be 120 characters or fewer", results: [] },
+      { error: "Search query must be 120 characters or fewer", results: [], recommendations: [], intent: null },
       { status: 400 }
     );
   }
@@ -34,6 +38,9 @@ export async function GET(request: Request) {
     return NextResponse.json(data, { headers: SEARCH_CACHE_HEADERS });
   } catch (error) {
     console.error("Instant search API error:", error);
-    return NextResponse.json({ query: rawQuery, total: 0, results: [] }, { status: 500 });
+    return NextResponse.json(
+      { query: rawQuery, total: 0, results: [], recommendations: [], intent: null },
+      { status: 500 }
+    );
   }
 }

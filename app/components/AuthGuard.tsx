@@ -7,6 +7,7 @@ import { auth } from "../lib/firebase";
 import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
 import Footer from "./Footer";
+import VoiceAgentWidget from "./VoiceAgentWidget";
 import { PlayCircle } from "lucide-react";
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
@@ -79,6 +80,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
           <Footer />
         </main>
       </div>
+      <VoiceAgentWidget />
     </>
   );
 }

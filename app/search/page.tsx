@@ -2,18 +2,23 @@ export const dynamic = 'force-dynamic';
 
 import { searchAnime } from "../lib/anilist";
 import { searchGlobalMedia } from "../lib/tmdb";
+import {
+  parseQueryIntent,
+  runSearchRecommender,
+  RecommendationItem,
+} from "../lib/agents";
 import AnimeGrid from "../components/AnimeGrid";
 import Link from "next/link";
 import AdvancedFilterConsole from "../components/AdvancedFilterConsole";
 import LiveSearch from "../components/LiveSearch";
-import { 
-  ArrowLeft, 
-  Sparkles, 
-  Star, 
-  Play, 
-  Globe, 
-  Film, 
-  Compass, 
+import {
+  ArrowLeft,
+  Sparkles,
+  Star,
+  Play,
+  Globe,
+  Film,
+  Compass,
   Clapperboard,
   ExternalLink,
   Tv,
@@ -68,10 +73,23 @@ export default async function SearchPage({
   const q = typeof resolvedParams.q === "string" ? resolvedParams.q.trim() : "";
   const tab = typeof resolvedParams.tab === "string" ? resolvedParams.tab.trim() : "all";
 
-  // Fetch both AniList anime results AND Global media results in parallel only when query is provided
-  const [animeResults, globalResults] = await Promise.all([
-    q ? searchAnime(q).catch(() => []) : Promise.resolve([]),
-    q ? searchGlobalMedia(q).catch(() => []) : Promise.resolve([])
+  const intent = q ? parseQueryIntent(q) : null;
+  const shouldRecommend = Boolean(
+    intent &&
+    (intent.isRecommendation ||
+      intent.themes.length > 0 ||
+      (intent.genres.length > 0 && intent.keywords.length >= 2) ||
+      intent.keywords.length >= 3)
+  );
+  const catalogQuery = intent?.cleanSearchTerm || q;
+
+  // Fetch AniList, Global media, and AI recommendations in parallel when query is provided
+  const [animeResults, globalResults, recommendations] = await Promise.all([
+    q ? searchAnime(catalogQuery).catch(() => []) : Promise.resolve([]),
+    q ? searchGlobalMedia(catalogQuery).catch(() => []) : Promise.resolve([]),
+    shouldRecommend && intent
+      ? runSearchRecommender(intent).catch(() => [] as RecommendationItem[])
+      : Promise.resolve([] as RecommendationItem[]),
   ]);
 
   const hasAnime = animeResults && animeResults.length > 0;
@@ -229,11 +247,11 @@ export default async function SearchPage({
       </div>
 
       <div className="max-w-7xl mx-auto relative z-10">
-        
+
         {/* Navigation & Header */}
         <div className="flex items-center justify-between mb-8">
-          <Link 
-            href="/" 
+          <Link
+            href="/"
             className="inline-flex items-center gap-2 text-neutral-400 hover:text-white transition-colors text-sm font-semibold"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -271,11 +289,10 @@ export default async function SearchPage({
               <Link
                 key={idx}
                 href={`/search?q=${encodeURIComponent(chip.q)}`}
-                className={`text-xs px-3 py-1 rounded-full border transition-all ${
-                  q.toLowerCase() === chip.q.toLowerCase()
+                className={`text-xs px-3 py-1 rounded-full border transition-all ${q.toLowerCase() === chip.q.toLowerCase()
                     ? "bg-purple-600 border-purple-500 text-white shadow-md shadow-purple-600/30"
                     : "bg-white/5 border-white/10 text-neutral-300 hover:text-white hover:bg-white/10"
-                }`}
+                  }`}
               >
                 {chip.label}
               </Link>
@@ -326,13 +343,89 @@ export default async function SearchPage({
         </div>
 
         {/* ======================================================== */}
+        {/* AI RECOMMENDATIONS: RECOMMENDED FOR YOU                  */}
+        {/* ======================================================== */}
+        {q && recommendations.length > 0 && (
+          <section className="mb-12 p-6 md:p-7 rounded-3xl bg-gradient-to-br from-purple-950/50 via-neutral-900/90 to-indigo-950/50 border border-purple-500/30 shadow-[0_0_45px_rgba(168,85,247,0.14)] backdrop-blur-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-white/10 pb-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-[10px] font-black uppercase tracking-wider mb-1.5">
+                  <Sparkles className="w-3 h-3 text-purple-300" />
+                  <span>AI Recommendations</span>
+                </div>
+                <h2 className="text-xl md:text-2xl font-black text-white">
+                  Recommended For You
+                </h2>
+              </div>
+              <span className="text-xs text-neutral-300 font-semibold">
+                {recommendations.length} tailored {recommendations.length === 1 ? "pick" : "picks"} for &ldquo;{q}&rdquo;
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              {recommendations.map((rec) => (
+                <Link
+                  key={`${rec.mediaType}-${rec.id}`}
+                  href={rec.href}
+                  className="group rounded-2xl overflow-hidden bg-neutral-950/80 border border-white/10 hover:border-purple-400/60 shadow-lg hover:shadow-purple-500/20 transition-all duration-300 flex flex-col"
+                >
+                  <div className="aspect-[3/4] w-full relative overflow-hidden bg-neutral-900">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={rec.poster}
+                      alt={rec.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/85 backdrop-blur-md text-[9px] font-extrabold uppercase text-white border border-white/15">
+                      {rec.mediaType === "anime" ? "🎌 ANIME" : rec.mediaType === "tv" ? "📺 SERIES" : "🎬 MOVIE"}
+                    </div>
+                    <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/85 backdrop-blur-md px-2 py-0.5 rounded-md text-[10px] font-bold text-amber-300 border border-white/15">
+                      <Star className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />
+                      <span>{rec.rating}</span>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black via-black/80 to-transparent">
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-purple-600/80 text-white text-[10px] font-bold leading-tight line-clamp-2">
+                        {rec.reason}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[10px] text-purple-300 font-bold mb-0.5">
+                        {rec.year}
+                      </p>
+                      <h3 className="text-sm font-bold text-white group-hover:text-purple-300 transition-colors line-clamp-1">
+                        {rec.title}
+                      </h3>
+                    </div>
+                    {rec.genres.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {rec.genres.slice(0, 2).map((genre) => (
+                          <span
+                            key={genre}
+                            className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-medium text-neutral-300"
+                          >
+                            {genre}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ======================================================== */}
         {/* SPOTLIGHT: BEST DIRECT ANSWER (HIGH-CONFIDENCE HERO CARD)*/}
         {/* ======================================================== */}
         {spotlight && (
           <div className="mb-10 p-6 md:p-8 rounded-3xl bg-neutral-900/90 border border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.15)] relative overflow-hidden backdrop-blur-2xl">
             {/* Ambient Background Backdrop with Smooth Fade */}
             {spotlight.backdrop && (
-              <div 
+              <div
                 className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none scale-105 blur-sm"
                 style={{ backgroundImage: `url(${spotlight.backdrop})` }}
               />
@@ -340,7 +433,7 @@ export default async function SearchPage({
             <div className="absolute inset-0 bg-gradient-to-r from-[#06070a] via-[#06070a]/90 to-transparent pointer-events-none" />
 
             <div className="relative z-10 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
-              
+
               {/* Left Column: High-Res Visual Poster with Badges */}
               <div className="shrink-0 w-full sm:w-56 md:w-64 mx-auto lg:mx-0">
                 <div className="aspect-[3/4] w-full rounded-2xl overflow-hidden relative border border-white/15 shadow-2xl group">
@@ -466,7 +559,7 @@ export default async function SearchPage({
                     <Play className="w-3.5 h-3.5 text-purple-400 fill-current" />
                     Direct Working Streaming Portals:
                   </p>
-                  
+
                   <div className="flex flex-wrap gap-2.5">
                     {/* HiAnime (for Anime & Donghua) */}
                     {spotlight.hianimeUrl && (
@@ -570,25 +663,22 @@ export default async function SearchPage({
               <div className="bg-neutral-900/90 p-1 rounded-2xl border border-white/10 flex items-center gap-1 backdrop-blur-xl shrink-0">
                 <Link
                   href={`/search?q=${encodeURIComponent(q)}&tab=all`}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    tab === "all" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "all" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
+                    }`}
                 >
                   All ({totalResults})
                 </Link>
                 <Link
                   href={`/search?q=${encodeURIComponent(q)}&tab=anime`}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    tab === "anime" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "anime" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
+                    }`}
                 >
                   🎌 Anime &amp; Cartoons ({animeResults.length})
                 </Link>
                 <Link
                   href={`/search?q=${encodeURIComponent(q)}&tab=global`}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    tab === "global" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${tab === "global" ? "bg-purple-600 text-white shadow-md" : "text-neutral-400 hover:text-white"
+                    }`}
                 >
                   🌍 Global Cinema ({globalResults.length})
                 </Link>
@@ -691,12 +781,12 @@ export default async function SearchPage({
                       <h3 className="text-xs md:text-sm font-bold text-white truncate group-hover:text-purple-300 transition-colors">
                         {item.title}
                       </h3>
-                      
+
                       {/* Genres Pills on Card */}
                       {item.genres && item.genres.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
                           {item.genres.slice(0, 2).map((genre) => (
-                            <span 
+                            <span
                               key={genre}
                               className="px-1.5 py-0.5 rounded bg-white/5 border border-white/5 text-[9px] font-medium text-neutral-400"
                             >
@@ -749,7 +839,7 @@ export default async function SearchPage({
         )}
 
         {/* Fallback Assistance for single-character or ultra-short queries */}
-        {q && !hasAnime && !hasGlobal && (
+        {q && !hasAnime && !hasGlobal && recommendations.length === 0 && (
           <div className="text-center py-16 p-8 rounded-3xl bg-neutral-900/60 border border-white/10 max-w-xl mx-auto backdrop-blur-xl mb-12">
             <p className="text-xl font-bold text-white mb-2">Refine Search for &ldquo;{q}&rdquo;</p>
             <p className="text-xs text-neutral-400 mb-6 leading-relaxed">
@@ -827,7 +917,7 @@ export default async function SearchPage({
 
             {/* Quick 1-Click Stream & Knowledge Row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
-              
+
               {/* 1. Free Legal Streaming Searches */}
               <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between">
                 <div>

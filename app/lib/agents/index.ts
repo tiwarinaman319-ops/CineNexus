@@ -1,6 +1,12 @@
 export { runMovieSearchAgent } from "./movieSearchAgent";
 export type { InstantSearchResult } from "./movieSearchAgent";
 
+export { parseQueryIntent } from "./queryIntentParser";
+export type { ParsedSearchIntent } from "./queryIntentParser";
+
+export { runSearchRecommender } from "./searchRecommender";
+export type { RecommendationItem } from "./searchRecommender";
+
 export { runRecommendationAgent } from "./recommendationAgent";
 export type { GlobalMatchMedia, RecommendationQuery } from "./recommendationAgent";
 

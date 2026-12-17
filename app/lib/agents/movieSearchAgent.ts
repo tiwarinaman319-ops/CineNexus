@@ -2,6 +2,9 @@ import { searchAnime } from "@/app/lib/anilist";
 import { searchGlobalMedia } from "@/app/lib/tmdb";
 import { searchLiveMoviesAndSeries } from "@/app/lib/liveMediaFallback";
 import { getSearchBoost } from "@/app/lib/agents/learningLoop";
+import { parseQueryIntent, ParsedSearchIntent } from "@/app/lib/agents/queryIntentParser";
+import { runSearchRecommender, RecommendationItem } from "@/app/lib/agents/searchRecommender";
+import { computeVectorSimilarity } from "@/app/lib/agents/fuzzyMatcher";
 
 export interface InstantSearchResult {
   id: string | number;
@@ -51,16 +54,29 @@ export async function runMovieSearchAgent(query: string, limit = 8): Promise<{
   query: string;
   total: number;
   results: InstantSearchResult[];
+  intent: ParsedSearchIntent;
+  recommendations: RecommendationItem[];
 }> {
   const q = query.trim();
+  const intent = parseQueryIntent(q);
+
   if (!q) {
-    return { query: q, total: 0, results: [] };
+    return { query: q, total: 0, results: [], intent, recommendations: [] };
   }
 
-  const [animeResults, globalResults, liveFallbackResults] = await Promise.all([
-    searchAnime(q).catch(() => []),
-    searchGlobalMedia(q).catch(() => []),
-    searchLiveMoviesAndSeries(q).catch(() => []),
+  const shouldRecommend =
+    intent.isRecommendation ||
+    intent.themes.length > 0 ||
+    intent.genres.length > 0 ||
+    intent.keywords.length >= 3;
+
+  const searchTerm = intent.cleanSearchTerm || q;
+
+  const [animeResults, globalResults, liveFallbackResults, recommendations] = await Promise.all([
+    searchAnime(searchTerm).catch(() => []),
+    searchGlobalMedia(searchTerm).catch(() => []),
+    searchLiveMoviesAndSeries(searchTerm).catch(() => []),
+    shouldRecommend ? runSearchRecommender(intent).catch(() => []) : Promise.resolve([]),
   ]);
 
   const formattedResults: InstantSearchResult[] = [];
@@ -111,7 +127,7 @@ export async function runMovieSearchAgent(query: string, limit = 8): Promise<{
     }
   }
 
-  const lowerQ = q.toLowerCase();
+  const lowerQ = (intent.cleanSearchTerm || q).toLowerCase();
   formattedResults.sort((a, b) => {
     const aLower = a.title.toLowerCase();
     const bLower = b.title.toLowerCase();
@@ -119,14 +135,25 @@ export async function runMovieSearchAgent(query: string, limit = 8): Promise<{
     if (aLower !== lowerQ && bLower === lowerQ) return 1;
     if (aLower.startsWith(lowerQ) && !bLower.startsWith(lowerQ)) return -1;
     if (!aLower.startsWith(lowerQ) && bLower.startsWith(lowerQ)) return 1;
-    const aScore = (a.rating || 0) + getSearchBoost(q, a.title);
-    const bScore = (b.rating || 0) + getSearchBoost(q, b.title);
+    const aSim = computeVectorSimilarity(lowerQ, a.title) * 15;
+    const bSim = computeVectorSimilarity(lowerQ, b.title) * 15;
+    const aScore = (a.rating || 0) + aSim + getSearchBoost(q, a.title);
+    const bScore = (b.rating || 0) + bSim + getSearchBoost(q, b.title);
     return bScore - aScore;
   });
+
+  // Fuzzy fallback: if exact search returned few/no results (e.g. typos),
+  // predict closest vectored titles via recommender.
+  let finalRecommendations = recommendations;
+  if (formattedResults.length < 2 && finalRecommendations.length === 0) {
+    finalRecommendations = await runSearchRecommender(intent).catch(() => []);
+  }
 
   return {
     query: q,
     total: formattedResults.length,
     results: formattedResults.slice(0, limit),
+    intent,
+    recommendations: finalRecommendations,
   };
 }

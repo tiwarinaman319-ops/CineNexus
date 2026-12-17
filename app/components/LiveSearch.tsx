@@ -3,16 +3,20 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { 
-  Search, 
-  X, 
-  Sparkles, 
-  Star, 
-  Play, 
+import {
+  Search,
+  X,
+  Sparkles,
+  Star,
+  Play,
   ArrowRight,
   Loader2
 } from "lucide-react";
-import { InstantSearchResult } from "../api/search/route";
+import {
+  InstantSearchResult,
+  ParsedSearchIntent,
+  RecommendationItem,
+} from "../api/search/route";
 
 interface LiveSearchProps {
   placeholder?: string;
@@ -30,6 +34,8 @@ export default function LiveSearch({
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<InstantSearchResult[]>([]);
+  const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [intent, setIntent] = useState<ParsedSearchIntent | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
@@ -65,6 +71,8 @@ export default function LiveSearch({
         if (res.ok) {
           const data = await res.json();
           setResults(data.results || []);
+          setRecommendations(data.recommendations || []);
+          setIntent(data.intent || null);
         }
       } catch (err: unknown) {
         if (err instanceof Error && err.name !== "AbortError") {
@@ -111,6 +119,8 @@ export default function LiveSearch({
   const handleClear = () => {
     setQuery("");
     setResults([]);
+    setRecommendations([]);
+    setIntent(null);
     setIsLoading(false);
     setIsOpen(false);
     inputRef.current?.focus();
@@ -122,14 +132,13 @@ export default function LiveSearch({
   return (
     <div ref={containerRef} className={`relative w-full ${isHero ? "max-w-2xl mx-auto" : ""}`}>
       {/* Search Input Box */}
-      <div 
-        className={`relative flex items-center transition-all ${
-          isHero 
+      <div
+        className={`relative flex items-center transition-all ${isHero
             ? "bg-[#0a0c14]/90 border border-white/20 rounded-2xl p-2 shadow-[0_0_35px_rgba(168,85,247,0.25)] focus-within:border-purple-500/80 focus-within:shadow-[0_0_40px_rgba(168,85,247,0.4)]"
             : isModal
               ? "bg-neutral-900 border border-white/20 rounded-2xl p-2.5 shadow-xl focus-within:border-purple-500"
               : "bg-white/5 border border-white/10 rounded-xl py-1.5 px-2.5 focus-within:border-purple-500/80 focus-within:ring-1 focus-within:ring-purple-500/50"
-        }`}
+          }`}
       >
         {/* Animated Search Icon / Loading indicator */}
         <div className="flex items-center justify-center shrink-0 pl-1 pr-2">
@@ -151,6 +160,8 @@ export default function LiveSearch({
             setSelectedIndex(-1);
             if (val.trim().length < 2) {
               setResults([]);
+              setRecommendations([]);
+              setIntent(null);
               setIsLoading(false);
             } else {
               setIsLoading(true);
@@ -158,13 +169,12 @@ export default function LiveSearch({
             }
           }}
           onFocus={() => {
-            if (results.length > 0) setIsOpen(true);
+            if (results.length > 0 || recommendations.length > 0) setIsOpen(true);
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className={`w-full bg-transparent text-white placeholder-neutral-500 focus:outline-none ${
-            isHero ? "text-sm sm:text-base py-1.5" : isModal ? "text-sm py-1" : "text-xs py-1"
-          }`}
+          className={`w-full bg-transparent text-white placeholder-neutral-500 focus:outline-none ${isHero ? "text-sm sm:text-base py-1.5" : isModal ? "text-sm py-1" : "text-xs py-1"
+            }`}
         />
 
         {/* Clear Button */}
@@ -198,19 +208,24 @@ export default function LiveSearch({
 
       {/* Floating Instant Search Results Dropdown */}
       {isOpen && (
-        <div 
-          className={`absolute left-0 right-0 z-50 mt-2 bg-[#0a0c13]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden transition-all animate-in fade-in slide-in-from-top-2 duration-200 ${
-            isHero ? "max-h-[75vh]" : isModal ? "max-h-[65vh]" : "max-h-[70vh] w-[110%] -left-[5%]"
-          }`}
+        <div
+          className={`absolute left-0 right-0 z-50 mt-2 bg-[#0a0c13]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden transition-all animate-in fade-in slide-in-from-top-2 duration-200 ${isHero ? "max-h-[75vh]" : isModal ? "max-h-[65vh]" : "max-h-[70vh] w-[110%] -left-[5%]"
+            }`}
         >
           {/* Status Bar */}
           <div className="px-4 py-2.5 bg-neutral-900/80 border-b border-white/10 flex items-center justify-between text-xs">
             <span className="font-bold text-neutral-300 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-              {isLoading ? "Searching catalog..." : `Instant Results for "${query}"`}
+              {isLoading
+                ? "Searching catalog..."
+                : recommendations.length > 0 && intent?.isRecommendation
+                  ? `AI Recommendations for "${query}"`
+                  : `Instant Results for "${query}"`}
             </span>
             <span className="text-[10px] text-neutral-500">
-              {results.length} found
+              {recommendations.length > 0
+                ? `${recommendations.length} picks • ${results.length} matches`
+                : `${results.length} found`}
             </span>
           </div>
 
@@ -240,7 +255,85 @@ export default function LiveSearch({
 
           {/* Results List */}
           <div className="overflow-y-auto max-h-[50vh] divide-y divide-white/5 scrollbar-hide">
-            {results.length === 0 && !isLoading && (
+            {recommendations.length > 0 && (
+              <div className="bg-purple-950/25 border-b border-purple-500/20">
+                <div className="px-3.5 py-2 flex items-center justify-between border-b border-white/5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3 h-3 text-purple-400" />
+                    Recommended For You
+                  </span>
+                  <span className="text-[10px] text-neutral-400 font-semibold">
+                    {recommendations.length} AI picks
+                  </span>
+                </div>
+                <div className="divide-y divide-white/5">
+                  {recommendations.map((rec, idx) => (
+                    <Link
+                      key={`rec-${rec.mediaType}-${rec.id}-${idx}`}
+                      href={rec.href}
+                      onClick={() => {
+                        fetch("/api/feedback", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            type: "search_click",
+                            query: query.trim(),
+                            title: rec.title,
+                          }),
+                        }).catch(() => { });
+                        setIsOpen(false);
+                        if (onSelectResult) onSelectResult();
+                      }}
+                      className="flex items-center gap-3 p-3 hover:bg-purple-600/15 transition-colors"
+                    >
+                      <div className="w-10 h-14 rounded-lg overflow-hidden bg-neutral-900 shrink-0 border border-purple-400/25">
+                        {rec.poster ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={rec.poster}
+                            alt={rec.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[9px] text-neutral-500">
+                            {rec.mediaType}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-400/30 uppercase">
+                            {rec.mediaType === "anime" ? "🎌 ANIME" : rec.mediaType === "tv" ? "📺 SERIES" : "🎬 MOVIE"}
+                          </span>
+                          <span className="text-[10px] text-neutral-400 font-semibold">
+                            {rec.year}
+                          </span>
+                          {rec.rating > 0 && (
+                            <span className="text-[10px] font-bold text-amber-300 flex items-center gap-0.5">
+                              <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                              {rec.rating}
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-xs sm:text-sm font-bold text-white truncate">
+                          {rec.title}
+                        </h4>
+                        <p className="text-[10px] text-purple-300 font-medium truncate mt-0.5">
+                          {rec.reason}
+                        </p>
+                      </div>
+
+                      <span className="shrink-0 text-[10px] font-bold text-purple-300 px-2 py-1 rounded-lg bg-purple-500/15 border border-purple-500/30">
+                        Pick #{idx + 1}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {results.length === 0 && recommendations.length === 0 && !isLoading && (
               <div className="p-6 text-center">
                 <p className="text-xs text-neutral-400">No instant matches found for &quot;{query}&quot;.</p>
                 <Link
@@ -271,23 +364,22 @@ export default function LiveSearch({
                         query: query.trim(),
                         title: item.title,
                       }),
-                    }).catch(() => {});
+                    }).catch(() => { });
                     setIsOpen(false);
                     if (onSelectResult) onSelectResult();
                   }}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`flex items-center gap-3.5 p-3 transition-colors ${
-                    isSelected ? "bg-purple-600/20 text-white" : "hover:bg-white/5 text-neutral-200"
-                  }`}
+                  className={`flex items-center gap-3.5 p-3 transition-colors ${isSelected ? "bg-purple-600/20 text-white" : "hover:bg-white/5 text-neutral-200"
+                    }`}
                 >
                   {/* Poster Thumbnail */}
                   <div className="w-12 h-16 rounded-xl overflow-hidden bg-neutral-900 shrink-0 border border-white/10 relative">
                     {item.posterImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img 
-                        src={item.posterImage} 
-                        alt={item.title} 
-                        className="w-full h-full object-cover" 
+                      <img
+                        src={item.posterImage}
+                        alt={item.title}
+                        className="w-full h-full object-cover"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-[10px] text-neutral-600">
