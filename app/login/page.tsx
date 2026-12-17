@@ -7,7 +7,7 @@ import {
   saveUserAlias,
 } from "../lib/userAlias";
 import { motion } from "framer-motion";
-import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Sparkles } from "lucide-react";
+import { Mail, Lock, ArrowRight, User, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -168,7 +168,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex flex-col items-center min-h-screen w-full px-4 sm:px-6 py-8 sm:py-12 overflow-x-clip bg-[#07090f]">
+    <div className="relative flex flex-col items-center min-h-screen w-full px-4 py-4 sm:py-6 overflow-x-clip bg-[#07090f]">
       {/* Cyan-Violet-Magenta Ambient Glow */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute -top-[18%] -left-[12%] w-[65%] h-[65%] bg-cyan-500/15 blur-[160px] rounded-full mix-blend-screen" />
@@ -177,14 +177,14 @@ export default function LoginPage() {
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md"
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 w-full max-w-[420px]"
       >
-        <div className="flex flex-col items-center mb-6">
-          <Link href="/" className="group mb-3">
-            <div className="w-24 h-24 rounded-3xl overflow-hidden border border-cyan-400/30 bg-[#0d1017] shadow-[0_0_45px_rgba(34,211,238,0.28)] group-hover:scale-105 transition-transform">
+        <div className="flex items-center justify-center gap-3 mb-3">
+          <Link href="/" className="group shrink-0">
+            <div className="w-12 h-12 rounded-2xl overflow-hidden border border-cyan-400/30 bg-[#0d1017] shadow-[0_0_25px_rgba(34,211,238,0.28)] group-hover:scale-105 transition-transform">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/cinenexus-logo.png"
@@ -193,28 +193,26 @@ export default function LoginPage() {
               />
             </div>
           </Link>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-gradient-to-r from-cyan-500/15 via-purple-500/15 to-pink-500/15 border border-cyan-400/30 text-cyan-200 mb-3">
-            <Sparkles className="w-3 h-3 text-cyan-300" />
-            Anime • Global Cinema • Live Sports
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-1.5 text-center">
-            {isSignUp ? "Create Your Account" : "Welcome Back"}
-          </h1>
-          <p className="text-neutral-400 font-medium text-xs sm:text-sm text-center max-w-sm">
-            {isSignUp
-              ? "Sign up to sync your watchlist, watch history timestamps, and AI recommendations."
-              : "Sign in to resume where you left off and sync your watchlist across devices."}
-          </p>
+          <div className="text-left">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
+              {isSignUp ? "Create Account" : "Welcome Back"}
+            </h1>
+            <p className="text-neutral-400 font-medium text-[11px] leading-snug">
+              {isSignUp
+                ? "Sync watchlist, history & AI picks."
+                : "Sign in to resume & sync across devices."}
+            </p>
+          </div>
         </div>
 
-        {/* Auth Card */}
-        <div className="bg-[#0d1017]/85 border border-white/12 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-[0_25px_70px_rgba(0,0,0,0.7)]">
+        {/* Compact Auth Card */}
+        <div className="bg-[#0d1017]/90 border border-white/12 rounded-2xl p-4 sm:p-5 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs text-center">
+            <div className="mb-3 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs text-center">
               {error}
             </div>
           )}
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-2.5" onSubmit={handleSubmit}>
             {/* Nickname + Anime Character Alias ID Picker */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between ml-1">
@@ -240,11 +238,11 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider ml-1">
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider ml-1">
                 Choose Your Anime Character Alias
               </label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
                 {ANIME_ALIAS_PRESETS.map((char) => {
                   const active = selectedAliasId === char.id;
                   return (
@@ -252,14 +250,15 @@ export default function LoginPage() {
                       key={char.id}
                       type="button"
                       onClick={() => setSelectedAliasId(char.id)}
-                      className={`p-1.5 rounded-xl border text-center transition-all cursor-pointer ${
+                      title={char.name}
+                      className={`p-1 rounded-lg border text-center transition-all cursor-pointer ${
                         active
-                          ? "bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.25)]"
+                          ? "bg-cyan-500/20 border-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.25)]"
                           : "bg-black/40 border-white/10 hover:border-white/25"
                       }`}
                     >
-                      <div className={`w-9 h-9 mx-auto rounded-lg overflow-hidden bg-gradient-to-br ${char.gradient} mb-1 flex items-center justify-center relative`}>
-                        <span className="text-[11px] font-black text-white select-none">
+                      <div className={`w-7 h-7 mx-auto rounded-md overflow-hidden bg-gradient-to-br ${char.gradient} mb-0.5 flex items-center justify-center relative`}>
+                        <span className="text-[9px] font-black text-white select-none">
                           {char.name.slice(0, 2).toUpperCase()}
                         </span>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -272,7 +271,7 @@ export default function LoginPage() {
                           className="w-full h-full object-cover absolute inset-0"
                         />
                       </div>
-                      <span className="block text-[9px] font-bold text-white truncate">
+                      <span className="block text-[8px] font-bold text-white truncate">
                         {char.name.split(" ")[0]}
                       </span>
                     </button>
@@ -326,14 +325,14 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-4 py-3 bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 hover:opacity-95 text-white font-black rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_25px_rgba(34,211,238,0.28)] text-xs group disabled:opacity-50 cursor-pointer"
+              className="w-full mt-2 py-2.5 bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 hover:opacity-95 text-white font-black rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(34,211,238,0.25)] text-xs group disabled:opacity-50 cursor-pointer"
             >
               {loading ? "Processing..." : isSignUp ? "Create Free Account" : "Sign In with Email"}
               {!loading && <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
             </button>
           </form>
 
-          <div className="mt-6">
+          <div className="mt-3.5">
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-white/10"></div>
@@ -345,12 +344,12 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col gap-2">
+            <div className="mt-2.5 flex flex-col gap-2">
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleGoogleSignIn}
-                className="w-full flex items-center justify-center gap-2.5 py-2.5 bg-white/[0.04] border border-white/15 rounded-xl hover:bg-white/10 hover:border-cyan-400/40 transition-all text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2.5 py-2 bg-white/[0.04] border border-white/15 rounded-xl hover:bg-white/10 hover:border-cyan-400/40 transition-all text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -364,7 +363,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-center mt-6 text-neutral-400 text-xs font-medium">
+        <p className="text-center mt-3 text-neutral-400 text-xs font-medium">
           {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
           <button
             type="button"

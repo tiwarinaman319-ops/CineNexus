@@ -34,9 +34,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#07090f] text-neutral-200 selection:bg-cyan-500/30">
+      <body className="min-h-screen flex flex-col bg-[#07090f] text-neutral-200 selection:bg-cyan-500/30">
         <AuthGuard>{children}</AuthGuard>
       </body>
     </html>
