@@ -168,9 +168,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-screen px-4 sm:px-6 py-10 overflow-hidden bg-[#07090f]">
+    <div className="relative flex flex-col items-center min-h-screen w-full px-4 sm:px-6 py-8 sm:py-12 overflow-y-auto overflow-x-hidden bg-[#07090f]">
       {/* Cyan-Violet-Magenta Ambient Glow */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
+      <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute -top-[18%] -left-[12%] w-[65%] h-[65%] bg-cyan-500/15 blur-[160px] rounded-full mix-blend-screen" />
         <div className="absolute -bottom-[18%] -right-[12%] w-[65%] h-[65%] bg-pink-600/15 blur-[160px] rounded-full mix-blend-screen" />
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[40%] h-[40%] bg-purple-600/10 blur-[140px] rounded-full" />
@@ -180,7 +180,7 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md"
+        className="relative z-10 w-full max-w-md my-auto"
       >
         <div className="flex flex-col items-center mb-6">
           <Link href="/" className="group mb-3">
@@ -258,12 +258,18 @@ export default function LoginPage() {
                           : "bg-black/40 border-white/10 hover:border-white/25"
                       }`}
                     >
-                      <div className={`w-9 h-9 mx-auto rounded-lg overflow-hidden bg-gradient-to-br ${char.gradient} mb-1`}>
+                      <div className={`w-9 h-9 mx-auto rounded-lg overflow-hidden bg-gradient-to-br ${char.gradient} mb-1 flex items-center justify-center relative`}>
+                        <span className="text-[11px] font-black text-white select-none">
+                          {char.name.slice(0, 2).toUpperCase()}
+                        </span>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={char.avatar}
                           alt={char.name}
-                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          className="w-full h-full object-cover absolute inset-0"
                         />
                       </div>
                       <span className="block text-[9px] font-bold text-white truncate">

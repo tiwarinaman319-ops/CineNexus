@@ -22,7 +22,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Jujutsu Kaisen",
     badge: "Infinity",
     gradient: "from-cyan-400 to-blue-600",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b127691-Um2d8H0w6e3E.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b127691-9zqh1xpIubn7.png",
   },
   {
     id: "luffy",
@@ -30,7 +30,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "One Piece",
     badge: "Gear 5",
     gradient: "from-rose-500 to-amber-500",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b40-MN2S0w5F9zT7.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b40-MNypXsxSRb1R.png",
   },
   {
     id: "jinwoo",
@@ -38,7 +38,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Solo Leveling",
     badge: "Shadow",
     gradient: "from-purple-500 to-indigo-600",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b129928-Q13f7G3Q8m9w.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b129928-BCEjVaP0AQSw.png",
   },
   {
     id: "levi",
@@ -54,7 +54,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Naruto",
     badge: "Hokage",
     gradient: "from-amber-400 to-orange-600",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b17-IazKGogQw31p.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b17-phjcWCkRuIhu.png",
   },
   {
     id: "itachi",
@@ -62,7 +62,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Naruto",
     badge: "Sharingan",
     gradient: "from-red-500 to-pink-600",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b14-9v1X7D4w8sP1.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b14-9Kb1E5oel1ke.png",
   },
   {
     id: "tanjiro",
@@ -70,7 +70,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Demon Slayer",
     badge: "Sun",
     gradient: "from-teal-400 to-cyan-600",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b126156-25R1x0P5b0Q9.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b126071-BTNEc1nRIv68.png",
   },
   {
     id: "anya",
@@ -78,7 +78,7 @@ export const ANIME_ALIAS_PRESETS: AnimeAliasPreset[] = [
     series: "Spy x Family",
     badge: "Telepath",
     gradient: "from-pink-400 to-rose-500",
-    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b138102-a3D9P6m4z8W1.png",
+    avatar: "https://s4.anilist.co/file/anilistcdn/character/large/b138100-4Li0tWRCa5bQ.png",
   },
 ];
 
